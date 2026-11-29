@@ -9,6 +9,11 @@ $routes->get('/', 'TourGuideController::index');
 $routes->get('tour-guides', 'TourGuideController::index');
 $routes->get('admin', 'TourGuideController::admin');
 
+// CORS Preflight handler for Flutter Web / browser clients
+$routes->options('api/(:any)', static function () {
+    return service('response')->setStatusCode(204);
+});
+
 // Legacy API endpoints (backward compatibility; mutating routes tetap wajib JWT & RBAC)
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (RouteCollection $routes): void {
     $routes->get('tour-guides', 'TourGuideApiController::index');
