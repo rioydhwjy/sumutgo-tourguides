@@ -127,45 +127,65 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
         <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btnToggleCompareModal" type="button" class="px-3 py-2 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-xs font-semibold border border-lokaleborder transition flex items-center gap-1.5">
-          <span class="hidden sm:inline">Bandingkan</span>
-          <span class="sm:hidden">Banding</span>
-          <span id="compareCountBadge" class="px-1.5 py-0.5 rounded-full bg-lokale text-white text-[10px] font-bold">0</span>
-        </button>
-        <button id="btnFilterFavorites" type="button" class="px-3 py-2 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center gap-1 transition">
-          <span class="text-rose-500">♥</span>
-          <span id="favCountBadge" class="font-mono text-[11px]">0</span>
+      <div class="relative shrink-0" id="navActionMenuWrapper">
+        <button id="btnNavActionMenu" type="button" aria-expanded="false" aria-haspopup="true" class="px-3.5 py-2 rounded-full bg-white hover:bg-lokalesoft text-ink border border-lokaleborder text-xs font-semibold shadow-sm transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-lokale shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span>Menu</span>
+          <svg id="navActionMenuChevron" class="w-3.5 h-3.5 text-muted transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
         </button>
 
-        <!-- AUTH: GUEST STATE -->
-        <div id="navAuthGuest" class="flex items-center gap-1.5 pl-1 border-l border-slate-200">
-          <button id="btnNavLogin" type="button" class="px-3.5 py-2 rounded-full bg-white hover:bg-lokalesoft text-lokale border border-lokaleborder text-xs font-semibold transition">Masuk</button>
-          <button id="btnNavRegister" type="button" class="px-3.5 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-semibold shadow-sm shadow-lokale/20 transition">Daftar</button>
-        </div>
-
-        <!-- AUTH: LOGGED IN STATE -->
-        <div id="navAuthUser" class="hidden">
-          <div class="flex items-center gap-1.5 pl-1 border-l border-slate-200">
-            <button id="btnOpenMyBookings" type="button" class="px-3 py-2 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale border border-lokaleborder text-xs font-semibold transition flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-              <span id="btnOpenMyBookingsText" class="hidden md:inline">Booking Saya</span>
+        <div id="navActionDropdown" class="hidden absolute right-0 mt-2.5 w-64 rounded-2xl bg-white border border-lokaleborder shadow-xl shadow-slate-900/10 p-2.5 z-50">
+          <div class="px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">Aktivitas &amp; Pilihan</div>
+          <div class="space-y-1.5">
+            <button id="btnToggleCompareModal" type="button" class="w-full px-3 py-2 rounded-xl bg-lokalesoft/70 hover:bg-lokale hover:text-white text-lokale border border-lokaleborder/60 text-xs font-semibold transition flex items-center justify-between">
+              <span class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                <span>Bandingkan</span>
+              </span>
+              <span id="compareCountBadge" class="px-2 py-0.5 rounded-full bg-lokale text-white text-[10px] font-bold">0</span>
             </button>
-            <button id="btnOpenAdminConfirm" type="button" class="hidden px-3 py-2 rounded-full bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition">
-              <span class="inline-flex items-center gap-1.5">
+            <button id="btnFilterFavorites" type="button" class="w-full px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center justify-between transition">
+              <span class="flex items-center gap-2">
+                <span class="fav-heart-icon text-rose-500 text-sm leading-none">♥</span>
+                <span>Favorit</span>
+              </span>
+              <span id="favCountBadge" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-mono text-[10px] font-bold">0</span>
+            </button>
+          </div>
+
+          <div class="my-2 border-t border-slate-100"></div>
+
+          <!-- AUTH: GUEST STATE -->
+          <div id="navAuthGuest" class="space-y-1.5">
+            <button id="btnNavLogin" type="button" class="w-full px-3 py-2 rounded-xl bg-white hover:bg-lokalesoft text-lokale border border-lokaleborder text-xs font-semibold transition text-center">Masuk</button>
+            <button id="btnNavRegister" type="button" class="w-full px-3 py-2 rounded-xl bg-lokale hover:bg-lokaledark text-white text-xs font-semibold shadow-sm shadow-lokale/20 transition text-center">Daftar</button>
+          </div>
+
+          <!-- AUTH: LOGGED IN STATE -->
+          <div id="navAuthUser" class="hidden space-y-1.5">
+            <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-lokalesoft/50 border border-lokaleborder/70">
+              <span id="navUserAvatar" class="w-7 h-7 rounded-full bg-lokale text-white text-[11px] font-bold flex items-center justify-center shrink-0">U</span>
+              <div class="min-w-0 flex-1">
+                <div id="navUserName" class="text-xs font-semibold text-ink truncate">-</div>
+                <span id="navUserRoleBadge" class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-lokalesoft text-lokale border-lokaleborder">wisatawan</span>
+              </div>
+            </div>
+            <button id="btnOpenMyBookings" type="button" class="w-full px-3 py-2 rounded-xl bg-lokalesoft hover:bg-lokale hover:text-white text-lokale border border-lokaleborder text-xs font-semibold transition flex items-center gap-2">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <span id="btnOpenMyBookingsText">Booking Saya</span>
+            </button>
+            <button id="btnOpenAdminConfirm" type="button" class="hidden w-full px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition text-left">
+              <span class="inline-flex items-center gap-2">
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                <span class="hidden md:inline">Konfirmasi Admin</span>
+                <span>Konfirmasi Admin</span>
               </span>
             </button>
-            <a id="navAdminQuickLink" href="<?= site_url('admin') ?>" class="hidden px-3 py-2 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin</a>
-            <div class="flex items-center gap-2 bg-white border border-lokaleborder rounded-full pl-1.5 pr-1.5 py-1 shadow-sm">
-              <span id="navUserAvatar" class="w-6 h-6 rounded-full bg-lokale text-white text-[10px] font-bold flex items-center justify-center shrink-0">U</span>
-              <div class="hidden sm:flex items-center gap-1.5">
-                <span id="navUserName" class="text-xs font-semibold text-ink max-w-[110px] truncate">-</span>
-                <span id="navUserRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-lokalesoft text-lokale border-lokaleborder">wisatawan</span>
-              </div>
-              <button id="btnNavLogout" type="button" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-[11px] font-semibold transition">Keluar</button>
-            </div>
+            <a id="navAdminQuickLink" href="<?= site_url('admin') ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition text-center">Portal Admin</a>
+            <button id="btnNavLogout" type="button" class="w-full px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-xs font-semibold transition text-center">Keluar</button>
           </div>
         </div>
       </div>
@@ -1107,18 +1127,6 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             <div id="loginFeedback" class="hidden"></div>
             <button id="btnLoginSubmit" type="submit" class="w-full py-2.5 rounded-full bg-lokale hover:bg-lokaledark text-white font-bold text-xs shadow-md shadow-lokale/20 transition">Masuk Sekarang</button>
           </form>
-
-          <div class="bg-sand/70 border border-lokaleborder rounded-2xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-lokale">Isi Cepat Akun Uji (Email &amp; Password)</span>
-              <span class="text-[10px] text-muted">Role diambil dari DB</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-              <button type="button" data-demo-account="wisatawan" title="Isi kredensial budi@wisatawan.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">budi@wisatawan.id</button>
-              <button type="button" data-demo-account="guide" title="Isi kredensial horas@guide.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">horas@guide.id</button>
-              <button type="button" data-demo-account="admin" title="Isi kredensial admin@sumutgo.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">admin@sumutgo.id</button>
-            </div>
-          </div>
         </div>
 
         <!-- PANEL REGISTER -->
@@ -1276,5 +1284,43 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
   <script src="<?= esc($scriptDir . '/assets/js/api.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/api.js') ?>"></script>
   <script src="<?= esc($scriptDir . '/assets/js/auth.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/auth.js') ?>"></script>
   <script src="<?= esc($scriptDir . '/assets/js/app.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/app.js') ?>"></script>
+  <script>
+    (function () {
+      const wrapper = document.getElementById('navActionMenuWrapper');
+      const btn = document.getElementById('btnNavActionMenu');
+      const dropdown = document.getElementById('navActionDropdown');
+      const chevron = document.getElementById('navActionMenuChevron');
+      if (!wrapper || !btn || !dropdown) return;
+
+      const setOpen = (open) => {
+        dropdown.classList.toggle('hidden', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (chevron) chevron.classList.toggle('rotate-180', open);
+      };
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(dropdown.classList.contains('hidden'));
+      });
+
+      dropdown.addEventListener('click', (e) => {
+        if (e.target.closest('button, a')) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!wrapper.contains(e.target)) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -277,10 +277,10 @@
 
     if (favBtn) {
       favBtn.className = state.onlyFavorites
-        ? 'px-3 py-2 rounded-full bg-rose-500 text-white border border-rose-500 text-xs font-semibold flex items-center gap-1 transition shadow-sm'
-        : 'px-3 py-2 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center gap-1 transition';
-      const icon = favBtn.querySelector('span');
-      if (icon) icon.className = state.onlyFavorites ? 'text-white' : 'text-rose-500';
+        ? 'w-full px-3 py-2 rounded-xl bg-rose-500 text-white border border-rose-500 text-xs font-semibold flex items-center justify-between transition shadow-sm'
+        : 'w-full px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center justify-between transition';
+      const icon = favBtn.querySelector('.fav-heart-icon');
+      if (icon) icon.className = state.onlyFavorites ? 'fav-heart-icon text-white text-sm leading-none' : 'fav-heart-icon text-rose-500 text-sm leading-none';
     }
   }
 

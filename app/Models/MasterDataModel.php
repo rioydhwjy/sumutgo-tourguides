@@ -113,6 +113,7 @@ class MasterDataModel extends Model
         $builder = $this->db->table($meta['table']);
         $builder->insert($insertData);
         $insertId = $this->db->insertID();
+        cache()->delete('sumutgo_master_all');
 
         return $this->getItem($resource, (int) $insertId);
     }
@@ -131,6 +132,7 @@ class MasterDataModel extends Model
             $this->db->table($meta['table'])
                 ->where($meta['pk'], $id)
                 ->update($updateData);
+            cache()->delete('sumutgo_master_all');
         }
 
         return $this->getItem($resource, $id);
@@ -143,6 +145,11 @@ class MasterDataModel extends Model
             ->where($meta['pk'], $id)
             ->delete();
 
-        return $this->db->affectedRows() > 0;
+        $deleted = $this->db->affectedRows() > 0;
+        if ($deleted) {
+            cache()->delete('sumutgo_master_all');
+        }
+
+        return $deleted;
     }
 }
