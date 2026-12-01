@@ -20,13 +20,98 @@ $culinaries = $culinaries ?? [];
 $hotels = $hotels ?? [];
 $transports = $transports ?? [];
 
+$deriveMasterFromGuides = static function (array $guideRows, string $nestedKey, string $idKey, string $codeAlias, string $nameAlias, string $codeField, string $nameField): array {
+    $map = [];
+    foreach ($guideRows as $g) {
+        $nested = is_array($g[$nestedKey] ?? null) ? $g[$nestedKey] : [];
+        $code = trim((string) ($nested['code'] ?? ($g[$codeAlias] ?? '')));
+        $name = trim((string) ($nested['name'] ?? ($g[$nameAlias] ?? '')));
+        $id = $nested['id'] ?? null;
+        if ($code === '' && $name === '') {
+            continue;
+        }
+        $mapKey = $code !== '' ? $code : $name;
+        if (! isset($map[$mapKey])) {
+            $map[$mapKey] = [
+                $idKey     => $id,
+                $codeField => $code !== '' ? $code : $name,
+                $nameField => $name !== '' ? $name : $code,
+            ];
+        }
+    }
+    ksort($map, SORT_NATURAL | SORT_FLAG_CASE);
+    return array_values($map);
+};
+
+if (empty($destinations) && ! empty($guides)) {
+    $destinations = $deriveMasterFromGuides($guides, 'primary_destination', 'destination_id', 'destId', 'destName', 'destination_code', 'destination_name');
+}
+if (empty($culinaries) && ! empty($guides)) {
+    $culinaries = $deriveMasterFromGuides($guides, 'recommended_culinary', 'culinary_id', 'culinaryId', 'culinaryName', 'culinary_code', 'culinary_name');
+}
+if (empty($hotels) && ! empty($guides)) {
+    $hotels = $deriveMasterFromGuides($guides, 'partner_hotel', 'hotel_id', 'hotelId', 'hotelName', 'hotel_code', 'hotel_name');
+}
+if (empty($transports) && ! empty($guides)) {
+    $transports = $deriveMasterFromGuides($guides, 'default_transport', 'transport_id', 'transportId', 'transportName', 'transport_code', 'transport_name');
+}
+
 $totalGuides = count($guides);
 $availableGuides = (int) ($stats['available_guides'] ?? count(array_filter($guides, static fn ($g) => ($g['status'] ?? '') === 'Tersedia')));
 $totalReviews = array_sum(array_map(static fn ($g) => (int) ($g['reviews'] ?? 0), $guides));
 $avgRatingFormatted = number_format((float) ($stats['avg_rating'] ?? 4.73), 2, '.', '');
-$totalLanguages = count($languages);
-$totalSpecs = count($specializations);
-$districtList = array_values(array_unique(array_filter(array_map(static fn ($g) => (string) ($g['district'] ?? ''), $guides), static fn ($d) => $d !== '' && $d !== 'Kota Medan' && $d !== 'Medan')));
+
+$specCounts = [];
+$langCounts = [];
+foreach ($guides as $g) {
+    $spName = trim((string) ($g['specialization'] ?? ''));
+    if ($spName !== '') {
+        $specCounts[$spName] = ($specCounts[$spName] ?? 0) + 1;
+    }
+
+    $guideLangs = [];
+    if (! empty($g['language_names']) && is_array($g['language_names'])) {
+        $guideLangs = $g['language_names'];
+    } elseif (! empty($g['languages']) && is_array($g['languages'])) {
+        foreach ($g['languages'] as $l) {
+            $ln = is_array($l) ? ($l['language_name'] ?? '') : (string) $l;
+            if (trim((string) $ln) !== '') {
+                $guideLangs[] = trim((string) $ln);
+            }
+        }
+    } elseif (! empty($g['spoken_languages']) && is_string($g['spoken_languages'])) {
+        $guideLangs = array_map('trim', explode(',', $g['spoken_languages']));
+    }
+
+    foreach (array_unique(array_filter($guideLangs, static fn ($ln) => $ln !== '')) as $ln) {
+        $langCounts[$ln] = ($langCounts[$ln] ?? 0) + 1;
+    }
+}
+
+if (empty($specCounts) && ! empty($specializations)) {
+    foreach ($specializations as $sp) {
+        $spName = trim((string) ($sp['specialization_name'] ?? ''));
+        if ($spName !== '') {
+            $specCounts[$spName] = 0;
+        }
+    }
+}
+if (empty($langCounts) && ! empty($languages)) {
+    foreach ($languages as $lg) {
+        $lgName = trim((string) ($lg['language_name'] ?? ''));
+        if ($lgName !== '') {
+            $langCounts[$lgName] = 0;
+        }
+    }
+}
+
+ksort($specCounts, SORT_NATURAL | SORT_FLAG_CASE);
+ksort($langCounts, SORT_NATURAL | SORT_FLAG_CASE);
+
+$totalLanguages = count($langCounts);
+$totalSpecs = count($specCounts);
+$districtList = array_values(array_unique(array_filter(array_map(static fn ($g) => trim((string) ($g['district'] ?? '')), $guides), static fn ($d) => $d !== '' && $d !== 'Kota Medan' && $d !== 'Medan')));
+sort($districtList, SORT_NATURAL | SORT_FLAG_CASE);
 $districtCount = count($districtList) ?: 15;
 $prices = array_column($guides, 'price');
 $minGuidePrice = ! empty($prices) ? (int) (floor(min($prices) / 25000) * 25000) : 250000;
@@ -124,7 +209,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
         <button type="button" data-main-tab="directory" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition bg-lokale text-white shadow-sm">Beranda &amp; Pemandu</button>
         <button type="button" data-main-tab="map" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
         <button type="button" data-main-tab="planner" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
-        <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
+        <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Analitik Pemandu</button>
       </nav>
 
       <div class="relative shrink-0" id="navActionMenuWrapper">
@@ -195,7 +280,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
       <button type="button" data-main-tab="directory" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokale text-white">Beranda &amp; Pemandu</button>
       <button type="button" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Peta Basecamp</button>
       <button type="button" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Kalkulator Trip</button>
-      <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Destinasi &amp; Mitra</button>
+      <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Analitik Pemandu</button>
     </div>
   </header>
 
@@ -247,7 +332,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <!-- STATS STRIP (MIRRORS KAB/KOTA, TEMAN LOKALE, OUTLET) -->
           <div class="mt-14 bg-white rounded-3xl border border-lokaleborder shadow-sm p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center lg:divide-x divide-slate-100">
             <div class="py-2 lg:py-0">
-              <div class="font-display font-extrabold text-3xl sm:text-4xl text-lokale"><?= $districtCount ?></div>
+              <div id="statTotalDistricts" class="font-display font-extrabold text-3xl sm:text-4xl text-lokale"><?= $districtCount ?></div>
               <div class="text-xs sm:text-sm font-medium text-muted mt-1">Kecamatan Medan</div>
             </div>
             <div class="py-2 lg:py-0">
@@ -355,8 +440,8 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterSpec" class="block text-[11px] font-semibold text-muted mb-1">Spesialisasi Tur</label>
                 <select id="filterSpec" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Spesialisasi (<?= $totalSpecs ?>)</option>
-                  <?php foreach ($specializations as $sp): ?>
-                    <option value="<?= esc($sp['specialization_name']) ?>"><?= esc($sp['specialization_name']) ?></option>
+                  <?php foreach ($specCounts as $spName => $spCount): ?>
+                    <option value="<?= esc($spName) ?>"><?= esc($spName) ?> (<?= $spCount ?>)</option>
                   <?php endforeach; ?>
                 </select>
               </div>
@@ -373,8 +458,8 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterLang" class="block text-[11px] font-semibold text-muted mb-1">Bahasa</label>
                 <select id="filterLang" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Bahasa (<?= $totalLanguages ?>)</option>
-                  <?php foreach ($languages as $lg): ?>
-                    <option value="<?= esc($lg['language_name']) ?>"><?= esc($lg['language_name']) ?></option>
+                  <?php foreach ($langCounts as $lgName => $lgCount): ?>
+                    <option value="<?= esc($lgName) ?>"><?= esc($lgName) ?> (<?= $lgCount ?>)</option>
                   <?php endforeach; ?>
                 </select>
               </div>
@@ -382,6 +467,9 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterDistrict" class="block text-[11px] font-semibold text-muted mb-1">Kecamatan</label>
                 <select id="filterDistrict" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Kecamatan (<?= $districtCount ?>)</option>
+                  <?php foreach ($districtList as $distName): ?>
+                    <option value="<?= esc($distName) ?>"><?= esc(str_starts_with($distName, 'Medan ') ? 'Kec. ' . $distName : $distName) ?></option>
+                  <?php endforeach; ?>
                 </select>
               </div>
             </div>
@@ -462,7 +550,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <div class="md:col-span-8 space-y-3">
             <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-ink">Sertifikasi &amp; Jaminan Kualitas Pemandu</h2>
             <p class="text-sm text-muted leading-relaxed">
-              Kami berkomitmen memberikan pengalaman perjalanan terbaik di Medan dan Sumatera Utara. Seluruh <?= $totalGuides ?> pemandu terverifikasi di Google Maps, tersebar di <?= $districtCount ?> kecamatan, menguasai <?= $totalLanguages ?> bahasa, serta terintegrasi dengan mitra Wisata, Kuliner, Hotel, dan Transportasi.
+              Kami berkomitmen memberikan pengalaman perjalanan terbaik di Medan dan Sumatera Utara. Seluruh <?= $totalGuides ?> pemandu terverifikasi di Google Maps, tersebar di <span id="certDistrictCount"><?= $districtCount ?></span> kecamatan, menguasai <?= $totalLanguages ?> bahasa, serta terintegrasi dengan mitra Wisata, Kuliner, Hotel, dan Transportasi.
             </p>
           </div>
         </div>
@@ -481,7 +569,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             </div>
             <div class="lg:col-span-4 flex lg:justify-end">
               <button type="button" id="btnPartnershipOpenEco" class="px-8 py-3.5 rounded-full bg-white hover:bg-sand text-lokale font-bold text-sm shadow-lg transition">
-                Lihat Daftar Destinasi &amp; Mitra
+                Lihat Analitik Pemandu
               </button>
             </div>
           </div>
@@ -710,23 +798,13 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
       </div>
     </section>
 
-    <!-- TAB 4: DESTINASI & MITRA PERJALANAN -->
+    <!-- TAB 4: ANALITIK PEMANDU -->
     <section id="view-analytics" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto space-y-6">
-        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h2 class="font-display font-extrabold text-xl text-ink">Direktori Destinasi &amp; Mitra Perjalanan</h2>
-              <p class="text-xs text-muted mt-0.5">Pilih destinasi, kuliner, hotel, atau armada untuk melihat pemandu yang melayaninya.</p>
-            </div>
-            <div class="flex flex-wrap gap-1.5 bg-lokalesoft p-1 rounded-full border border-lokaleborder">
-              <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (<?= count($destinations ?? []) ?>)</button>
-              <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Kuliner (<?= count($culinaries ?? []) ?>)</button>
-              <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Hotel (<?= count($hotels ?? []) ?>)</button>
-              <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Transportasi (<?= count($transports ?? []) ?>)</button>
-            </div>
-          </div>
-          <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-lokale">Statistik Layanan Pemandu</span>
+          <h2 class="font-display font-extrabold text-xl text-ink mt-0.5">Analitik &amp; Sebaran Pemandu Resmi</h2>
+          <p class="text-xs text-muted mt-0.5">Ringkasan rata-rata tarif per spesialisasi, penguasaan bahasa, dan ketersediaan <?= $totalGuides ?> pemandu wisata aktif.</p>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div class="bg-white rounded-3xl border border-lokaleborder p-5 shadow-sm"><h3 class="text-xs font-bold uppercase text-lokale mb-3">Rata-Rata Tarif Minat Wisata (Ribu Rp)</h3><div class="relative h-64"><canvas id="chartSpecializations"></canvas></div></div>
@@ -764,26 +842,27 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
   <div id="guideModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
     <div data-modal-backdrop="guideModal" class="min-h-full flex items-center justify-center">
     <div class="bg-white border border-lokaleborder rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
-      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 z-20 bg-white">
-        <div>
+      <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 sticky top-0 z-20 bg-white">
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="modalGuideId" class="text-[11px] font-mono font-bold text-lokale uppercase">TG-001</span>
             <span id="modalGuideDutyUntil" class="hidden"></span>
           </div>
-          <h3 id="modalGuideName" class="text-lg font-display font-extrabold text-ink">-</h3>
+          <h3 id="modalGuideName" class="text-lg font-display font-extrabold text-ink truncate">-</h3>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs">
+            <span id="modalAgency" class="font-semibold text-muted">-</span>
+            <span id="modalAgencyPeers" class="hidden"></span>
+          </div>
         </div>
-        <button id="btnCloseGuideModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition">&times;</button>
+        <button id="btnCloseGuideModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition shrink-0">&times;</button>
       </div>
 
       <div class="p-6 space-y-5 text-xs">
         <!-- Ringkasan Publik Pemandu (Selalu Tajam) -->
-        <div class="flex flex-wrap justify-between gap-3 bg-lokalesoft/60 p-4 rounded-2xl border border-lokaleborder">
-          <div>
-            <div id="modalAgency" class="font-bold text-sm text-ink">-</div>
-            <div class="flex flex-wrap items-center gap-2 mt-2">
-              <span id="modalSpec" class="px-2.5 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale font-semibold text-[11px]">-</span>
-              <span id="modalLangs" class="text-[11px] font-medium text-ink">-</span>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-lokalesoft/60 p-4 rounded-2xl border border-lokaleborder">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalSpec" class="px-2.5 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale font-semibold text-[11px]">-</span>
+            <span id="modalLangs" class="text-[11px] font-medium text-ink">-</span>
           </div>
           <div class="text-right">
             <div id="modalPrice" class="font-mono font-bold text-base text-lokale">-</div>
@@ -819,11 +898,16 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Destinasi Utama</span><strong id="modalDestName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Kuliner Rekomendasi</span><strong id="modalCulName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Hotel Mitra</span><strong id="modalHotelName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Armada Transportasi</span><strong id="modalTransName" class="text-ink block mt-0.5">-</strong></div>
+            <div class="space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Rekomendasi Destinasi Utama</span><strong id="modalDestName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Kuliner Sekitar Basecamp</span><strong id="modalCulName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Rujukan Hotel Mitra</span><strong id="modalHotelName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Armada Default</span><strong id="modalTransName" class="text-ink block mt-0.5">-</strong></div>
+              </div>
+              <p class="text-[11px] text-muted bg-white/80 border border-lokaleborder/60 rounded-xl px-3 py-2 leading-relaxed">
+                <strong class="text-ink">Catatan:</strong> Destinasi, penginapan, dan armada di atas merupakan rekomendasi default pemandu dan tetap dapat disesuaikan saat pemesanan.
+              </p>
             </div>
 
             <div class="space-y-2">

@@ -120,7 +120,6 @@
     userLat: null,
     userLng: null,
     selectedMapGuideId: null,
-    ecoTab: 'destinations',
     booking: {
       step: 'form', // 'form' | 'confirm' | 'success'
       startDate: DEFAULT_BOOK_START,
@@ -362,16 +361,12 @@
       grid.innerHTML = list.map((g) => {
         const langs = getLangNames(g).join(', ');
         const distLabel = formatDistrict(g.district);
-        const phoneMasked = g.phone ? `+${g.phone}` : '-';
         const dutyMeta = getGuideDutyMeta(g);
 
-        return `<article class="lokale-card rounded-3xl p-5 flex flex-col justify-between">
-          <div>
-            <div class="flex items-start justify-between gap-2 mb-3">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lokalesoft text-lokale shrink-0">${escapeHtml(g.id)}</span>
-                <span class="text-[11px] text-muted truncate">${escapeHtml(g.specialization)}</span>
-              </div>
+        return `<article class="lokale-card rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <span class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lokalesoft text-lokale shrink-0">${escapeHtml(g.id)}</span>
               <div class="flex items-start gap-1.5 shrink-0">
                 <button type="button" data-fav-btn="${escapeHtml(g.id)}" aria-label="Favorit ${escapeHtml(g.name)}" class="w-7 h-7 rounded-full border text-xs transition ${state.favorites.has(g.id) ? 'bg-rose-50 border-rose-200 text-rose-500' : 'bg-white border-slate-200 text-slate-400 hover:text-rose-500'}">♥</button>
                 <div class="flex flex-col items-end">
@@ -382,40 +377,26 @@
                 </div>
               </div>
             </div>
-            <h3 class="font-display font-bold text-base text-ink">${escapeHtml(g.name)}</h3>
-            <p class="text-xs text-muted mt-0.5">${escapeHtml(g.agency)} • ${escapeHtml(distLabel)}</p>
-            <div class="flex flex-wrap items-center gap-2 mt-2.5 text-xs">
-              <span class="text-amber-500 font-bold">★ ${Number(g.rating).toFixed(1)}</span>
-              <span class="text-muted">(${Number(g.reviews).toLocaleString('id-ID')})</span>
-              <span class="text-[11px] font-medium text-lokale">${escapeHtml(langs || 'Indonesia')}</span>
-            </div>
-            <div class="mt-3 pt-2.5 border-t border-slate-100 text-[11px]">
-              <div class="truncate"><span class="font-semibold text-lokale">Wisata:</span> ${escapeHtml(g.destName)}</div>
+
+            <div>
+              <h3 class="font-display font-bold text-base text-ink leading-snug">${escapeHtml(g.name)}</h3>
+              <p class="text-xs text-muted mt-0.5 truncate">${escapeHtml(distLabel)}</p>
             </div>
 
-            <!-- BLUR GATE DETAIL PEMANDU PADA KARTU -->
-            <div class="relative mt-2 rounded-2xl border ${authed ? 'border-slate-100 bg-lokalesoft/25 p-2.5' : 'border-lokaleborder bg-lokalesoft/40 p-2.5 overflow-hidden'}">
-              <div class="space-y-1 text-[11px] transition-all duration-200 ${authed ? '' : 'blur-locked'}" ${authed ? '' : 'aria-hidden="true" inert'}>
-                <div class="truncate text-ink"><span class="font-semibold text-ink/80">Kuliner:</span> ${escapeHtml(g.culinaryName || '-')}</div>
-                <div class="truncate text-muted"><span class="font-semibold text-ink/80">Mitra:</span> ${escapeHtml(g.hotelName || '-')} • ${escapeHtml(g.transportName || '-')}</div>
-                <div class="truncate text-muted"><span class="font-semibold text-ink/80">Kontak:</span> ${escapeHtml(phoneMasked)} • ${escapeHtml(g.address || '-')}</div>
-              </div>
-              ${authed ? '' : `
-                <div class="blur-gate-overlay absolute inset-0 flex flex-col items-center justify-center text-center px-2.5 py-1.5 bg-white/60 backdrop-blur-[2px]">
-                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-lokaledeep">
-                    <svg class="w-3 h-3 text-lokale" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                    Login untuk lihat detail &amp; kontak
-                  </span>
-                  <div class="mt-1 flex items-center gap-1.5">
-                    <button type="button" data-gate-auth="login" class="px-2.5 py-0.5 rounded-full bg-lokale hover:bg-lokaledark text-white text-[10px] font-bold transition shadow-sm">Masuk</button>
-                    <button type="button" data-gate-auth="register" class="px-2.5 py-0.5 rounded-full bg-white hover:bg-lokalesoft text-lokale border border-lokaleborder text-[10px] font-bold transition">Daftar</button>
-                  </div>
-                </div>
-              `}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <span class="text-amber-500 font-bold">★ ${Number(g.rating).toFixed(1)}</span>
+              <span class="text-muted">(${Number(g.reviews).toLocaleString('id-ID')})</span>
+              <span class="text-slate-300">•</span>
+              <span class="text-[11px] font-medium text-lokale truncate">${escapeHtml(langs || 'Indonesia')}</span>
+            </div>
+
+            <div class="pt-2.5 border-t border-slate-100 space-y-1 text-[11px]">
+              <div class="truncate text-ink"><span class="font-semibold text-muted">Spesialisasi:</span> ${escapeHtml(g.specialization || '-')}</div>
+              <div class="truncate text-ink"><span class="font-semibold text-lokale">Wisata Utama:</span> ${escapeHtml(g.destName || '-')}</div>
             </div>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
             <div><span class="text-[10px] text-muted block uppercase">Tarif/Hari</span><strong class="text-sm font-mono text-lokale">${formatIdr(g.price)}</strong></div>
             <div class="flex items-center gap-1.5">
               <button type="button" data-comp-btn="${escapeHtml(g.id)}" class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition ${state.compareList.includes(g.id) ? 'bg-lokalesoft text-lokale border-lokale' : 'bg-white text-muted border-slate-200 hover:border-lokale'}">${state.compareList.includes(g.id) ? '✓' : '+'} Banding</button>
@@ -1534,53 +1515,39 @@
 
   function renderAnalytics() {
     updateAnalyticsCharts();
-    renderEco();
   }
 
-  function renderEco() {
-    document.querySelectorAll('.eco-tab-btn').forEach((b) => {
-      b.className = b.dataset.ecoTab === state.ecoTab
-        ? 'eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition'
-        : 'eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition';
-    });
+  function getEcosystemMasterList(tab) {
+    const existing = MASTER_ECOSYSTEM && Array.isArray(MASTER_ECOSYSTEM[tab]) ? MASTER_ECOSYSTEM[tab] : [];
+    if (existing.length) return existing;
 
-    const counts = {};
+    const cfgMap = {
+      destinations: { nested: 'primary_destination', idKey: 'destination_id', codeAlias: 'destId', nameAlias: 'destName', codeField: 'destination_code', nameField: 'destination_name' },
+      culinaries: { nested: 'recommended_culinary', idKey: 'culinary_id', codeAlias: 'culinaryId', nameAlias: 'culinaryName', codeField: 'culinary_code', nameField: 'culinary_name' },
+      hotels: { nested: 'partner_hotel', idKey: 'hotel_id', codeAlias: 'hotelId', nameAlias: 'hotelName', codeField: 'hotel_code', nameField: 'hotel_name' },
+      transports: { nested: 'default_transport', idKey: 'transport_id', codeAlias: 'transportId', nameAlias: 'transportName', codeField: 'transport_code', nameField: 'transport_name' },
+    }[tab];
+    if (!cfgMap) return [];
+
+    const byKey = new Map();
     TOUR_GUIDES.forEach((g) => {
-      const k = state.ecoTab === 'culinaries' ? g.culinaryId : state.ecoTab === 'hotels' ? g.hotelId : state.ecoTab === 'transports' ? g.transportId : g.destId;
-      if (k) counts[k] = (counts[k] || 0) + 1;
+      const nested = g && typeof g[cfgMap.nested] === 'object' && g[cfgMap.nested] ? g[cfgMap.nested] : {};
+      const code = String(nested.code || g?.[cfgMap.codeAlias] || '').trim();
+      const name = String(nested.name || g?.[cfgMap.nameAlias] || '').trim();
+      if (!code && !name) return;
+      const key = code || name;
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          [cfgMap.idKey]: nested.id ?? null,
+          [cfgMap.codeField]: code || name,
+          [cfgMap.nameField]: name || code,
+        });
+      }
     });
 
-    const categoryLabel = state.ecoTab === 'culinaries' ? 'Kuliner Pilihan' : state.ecoTab === 'hotels' ? 'Hotel Mitra' : state.ecoTab === 'transports' ? 'Armada Transportasi' : 'Destinasi Wisata';
-    const masterList = MASTER_ECOSYSTEM[state.ecoTab] || [];
-    const items = masterList.map((row) => {
-      const k = row.destination_code || row.culinary_code || row.hotel_code || row.transport_code || '';
-      const n = row.destination_name || row.culinary_name || row.hotel_name || row.transport_name || '';
-      return { k, n, c: counts[k] || 0 };
-    });
-
-    const gridEl = document.getElementById('ecosystemEntitiesGrid');
-    if (!gridEl) return;
-
-    gridEl.innerHTML = items.map((x) => `
-      <div class="bg-lokalesoft/40 border border-lokaleborder rounded-2xl p-3.5 text-xs flex flex-col justify-between">
-        <div>
-          <div class="flex justify-between items-center gap-2"><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale">${categoryLabel}</span><span class="text-muted text-[11px]">${x.c} Pemandu</span></div>
-          <div class="font-bold text-ink mt-2">${escapeHtml(x.n)}</div>
-        </div>
-        <button type="button" data-eco-q="${escapeHtml(x.k)}" class="mt-2.5 w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Pemandu Terkait</button>
-      </div>`).join('');
-
-    document.querySelectorAll('[data-eco-q]').forEach((b) => {
-      b.addEventListener('click', () => {
-        resetAllFilters();
-        state.search = b.dataset.ecoQ;
-        const searchEl = document.getElementById('filterSearch');
-        if (searchEl) searchEl.value = state.search;
-        switchTab('directory');
-        renderDirectory();
-        document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
-      });
-    });
+    return Array.from(byKey.values()).sort((a, b) =>
+      String(a[cfgMap.codeField]).localeCompare(String(b[cfgMap.codeField]), 'id', { numeric: true, sensitivity: 'base' })
+    );
   }
 
   // =========================================================================
@@ -1592,7 +1559,7 @@
 
     if (destSelect) {
       const prevDest = preserveSelection ? destSelect.value : '';
-      const dests = MASTER_ECOSYSTEM.destinations || [];
+      const dests = getEcosystemMasterList('destinations');
       destSelect.innerHTML = `<option value="">Sesuai Destinasi Utama Pemandu</option>` +
         dests.map((d) => `<option value="${escapeHtml(d.destination_id)}">${escapeHtml(d.destination_code)} • ${escapeHtml(d.destination_name)}</option>`).join('');
       if (prevDest && Array.from(destSelect.options).some((o) => o.value === prevDest)) {
@@ -1604,7 +1571,7 @@
 
     if (transSelect) {
       const prevTrans = preserveSelection ? transSelect.value : '';
-      const transports = MASTER_ECOSYSTEM.transports || [];
+      const transports = getEcosystemMasterList('transports');
       transSelect.innerHTML = `<option value="">Sesuai Armada Default Pemandu</option>` +
         transports.map((t) => `<option value="${escapeHtml(t.transport_id)}">${escapeHtml(t.transport_code)} • ${escapeHtml(t.transport_name)}</option>`).join('');
       if (prevTrans && Array.from(transSelect.options).some((o) => o.value === prevTrans)) {
@@ -1783,7 +1750,30 @@
 
     updateModalGuideStatus(g);
     document.getElementById('modalGuideName').textContent = g.name;
-    document.getElementById('modalAgency').textContent = g.agency;
+    const agencyName = String(g.agency || '').trim();
+    const agencyEl = document.getElementById('modalAgency');
+    if (agencyEl) agencyEl.textContent = agencyName || '-';
+
+    const agencyPeersEl = document.getElementById('modalAgencyPeers');
+    if (agencyPeersEl) {
+      if (agencyName) {
+        const normalizedAgency = agencyName.toLowerCase();
+        const otherGuidesCount = TOUR_GUIDES.filter((item) => {
+          const sameGuide = (item.id && g.id && item.id === g.id)
+            || (item.guide_id !== undefined && g.guide_id !== undefined && String(item.guide_id) === String(g.guide_id));
+          return !sameGuide && String(item.agency || '').trim().toLowerCase() === normalizedAgency;
+        }).length;
+        agencyPeersEl.textContent = `${otherGuidesCount} pemandu lain di agensi ini`;
+        agencyPeersEl.className = otherGuidesCount > 0
+          ? 'inline-flex items-center px-2 py-0.5 rounded-full bg-lokalesoft border border-lokaleborder text-lokale text-[10px] font-semibold'
+          : 'inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-muted text-[10px] font-medium';
+        agencyPeersEl.classList.remove('hidden');
+      } else {
+        agencyPeersEl.textContent = '';
+        agencyPeersEl.classList.add('hidden');
+      }
+    }
+
     document.getElementById('modalAddress').textContent = g.address || '-';
     document.getElementById('modalCoords').textContent = (g.lat && g.lng) ? `${Number(g.lat).toFixed(4)}, ${Number(g.lng).toFixed(4)}` : '-';
     document.getElementById('modalSpec').textContent = g.specialization;
@@ -2222,8 +2212,8 @@
       const userPhone = formatDisplayPhone(user.phone_number);
       const isVerified = Boolean(user.is_verified);
       const verifiedBadge = isVerified
-        ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">✓ Akun &amp; Nomor HP Terkonfirmasi Admin</span>'
-        : '<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">⏳ Menunggu Konfirmasi Admin</span>';
+        ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">✓ Akun Terverifikasi</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">⏳ Status Akun: Menunggu Verifikasi Admin</span>';
 
       userSummaryEl.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
         <div class="space-y-0.5">
@@ -3043,14 +3033,68 @@
   }
 
   function populateSelectOptionsFromGuides() {
-    const dists = Array.from(new Set(TOUR_GUIDES.map((g) => g.district))).sort();
+    const specCounts = {};
+    const langCounts = {};
+    TOUR_GUIDES.forEach((g) => {
+      const sp = String(g?.specialization || '').trim();
+      if (sp) {
+        specCounts[sp] = (specCounts[sp] || 0) + 1;
+      }
+      const uniqueLangs = new Set(getLangNames(g).map((l) => String(l || '').trim()).filter(Boolean));
+      uniqueLangs.forEach((lang) => {
+        langCounts[lang] = (langCounts[lang] || 0) + 1;
+      });
+    });
+
+    const filterSpecEl = document.getElementById('filterSpec');
+    if (filterSpecEl) {
+      const prev = filterSpecEl.value || state.spec || 'ALL';
+      const specNames = Object.keys(specCounts).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+      filterSpecEl.innerHTML = `<option value="ALL">Semua Spesialisasi (${specNames.length})</option>` +
+        specNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${specCounts[name]})</option>`).join('');
+      if (prev && Array.from(filterSpecEl.options).some((o) => o.value === prev)) {
+        filterSpecEl.value = prev;
+      } else {
+        filterSpecEl.value = 'ALL';
+        state.spec = 'ALL';
+      }
+    }
+
+    const filterLangEl = document.getElementById('filterLang');
+    if (filterLangEl) {
+      const prev = filterLangEl.value || state.lang || 'ALL';
+      const langNames = Object.keys(langCounts).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+      filterLangEl.innerHTML = `<option value="ALL">Semua Bahasa (${langNames.length})</option>` +
+        langNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)} (${langCounts[name]})</option>`).join('');
+      if (prev && Array.from(filterLangEl.options).some((o) => o.value === prev)) {
+        filterLangEl.value = prev;
+      } else {
+        filterLangEl.value = 'ALL';
+        state.lang = 'ALL';
+      }
+    }
+
+    const dists = Array.from(new Set(
+      TOUR_GUIDES
+        .map((g) => String(g?.district || '').trim())
+        .filter((d) => d !== '' && d !== 'Kota Medan' && d !== 'Medan')
+    )).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
+    const districtCountText = String(dists.length || 15);
+    const statDistrictsEl = document.getElementById('statTotalDistricts');
+    const certDistrictsEl = document.getElementById('certDistrictCount');
+    if (statDistrictsEl) statDistrictsEl.textContent = districtCountText;
+    if (certDistrictsEl) certDistrictsEl.textContent = districtCountText;
+
     const filterDistrictEl = document.getElementById('filterDistrict');
     if (filterDistrictEl) {
-      const prev = filterDistrictEl.value;
+      const prev = filterDistrictEl.value || state.district || 'ALL';
       filterDistrictEl.innerHTML = `<option value="ALL">Semua Kecamatan (${dists.length})</option>` +
         dists.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(formatDistrict(d))}</option>`).join('');
       if (prev && Array.from(filterDistrictEl.options).some((o) => o.value === prev)) {
         filterDistrictEl.value = prev;
+      } else {
+        filterDistrictEl.value = 'ALL';
+        state.district = 'ALL';
       }
     }
 
@@ -3283,13 +3327,6 @@
           btn.textContent = 'Cek Rute ke Lokasi Pemandu';
         }
       }
-    });
-
-    document.querySelectorAll('.eco-tab-btn').forEach((b) => {
-      b.addEventListener('click', () => {
-        state.ecoTab = b.dataset.ecoTab;
-        renderEco();
-      });
     });
 
     // Guide Modal & Gate buttons
