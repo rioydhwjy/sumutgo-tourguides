@@ -834,7 +834,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
     </div>
     <div class="max-w-7xl mx-auto pt-6 text-[11px] text-sky-200/70 flex flex-wrap items-center justify-between gap-2">
       <span>© Copyright 2026 SumutGO Medan. All Rights Reserved.</span>
-      <a href="<?= site_url('admin') ?>" class="text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
+      <a id="footerAdminLink" href="<?= site_url('admin') ?>" class="hidden text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
     </div>
   </footer>
 

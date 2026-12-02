@@ -143,6 +143,7 @@
     const myBookingsText = document.getElementById('btnOpenMyBookingsText');
     const adminConfirmBtn = document.getElementById('btnOpenAdminConfirm');
     const adminQuickLink = document.getElementById('navAdminQuickLink');
+    const footerAdminLink = document.getElementById('footerAdminLink');
 
     const authed = isAuthenticated();
     if (guestBox) guestBox.classList.toggle('hidden', authed);
@@ -178,9 +179,13 @@
       if (adminQuickLink) {
         adminQuickLink.classList.toggle('hidden', !isAdmin);
       }
+      if (footerAdminLink) {
+        footerAdminLink.classList.toggle('hidden', !isAdmin);
+      }
     } else {
       if (adminConfirmBtn) adminConfirmBtn.classList.add('hidden');
       if (adminQuickLink) adminQuickLink.classList.add('hidden');
+      if (footerAdminLink) footerAdminLink.classList.add('hidden');
     }
   }
 
