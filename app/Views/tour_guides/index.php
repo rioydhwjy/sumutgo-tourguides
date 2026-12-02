@@ -118,6 +118,11 @@ $minGuidePrice = ! empty($prices) ? (int) (floor(min($prices) / 25000) * 25000) 
 $maxGuidePrice = ! empty($prices) ? (int) (ceil(max($prices) / 25000) * 25000) : 850000;
 $lastGuideCode = ! empty($guides) ? (string) ($guides[count($guides) - 1]['id'] ?? 'TG-150') : 'TG-150';
 $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+if ($scriptDir === '/') {
+    $scriptDir = '';
+}
+$adminUrl = $scriptDir . '/index.php/admin';
 ?>
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
@@ -269,7 +274,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <span>Konfirmasi Admin</span>
               </span>
             </button>
-            <a id="navAdminQuickLink" href="<?= site_url('admin') ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition text-center">Portal Admin</a>
+            <a id="navAdminQuickLink" href="<?= esc($adminUrl) ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition text-center">Portal Admin</a>
             <button id="btnNavLogout" type="button" class="w-full px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-xs font-semibold transition text-center">Keluar</button>
           </div>
         </div>
@@ -834,7 +839,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
     </div>
     <div class="max-w-7xl mx-auto pt-6 text-[11px] text-sky-200/70 flex flex-wrap items-center justify-between gap-2">
       <span>© Copyright 2026 SumutGO Medan. All Rights Reserved.</span>
-      <a id="footerAdminLink" href="<?= site_url('admin') ?>" class="hidden text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
+      <a id="footerAdminLink" href="<?= esc($adminUrl) ?>" class="hidden text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
     </div>
   </footer>
 
@@ -1262,7 +1267,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             <h3 class="text-lg font-display font-extrabold text-ink">Konfirmasi Pendaftar, Kontak &amp; Booking</h3>
           </div>
           <div class="flex items-center gap-2">
-            <a href="<?= site_url('admin') ?>" class="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin &rarr;</a>
+            <a href="<?= esc($adminUrl) ?>" class="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin &rarr;</a>
             <button id="btnRefreshAdminConfirm" type="button" class="px-3 py-1.5 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-xs font-semibold transition">Muat Ulang</button>
             <button id="btnCloseAdminConfirmModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition">&times;</button>
           </div>
