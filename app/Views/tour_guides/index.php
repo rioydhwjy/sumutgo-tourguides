@@ -316,7 +316,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <div class="lg:col-span-6">
               <div class="relative rounded-[2rem] overflow-hidden shadow-2xl shadow-lokale/10 border-4 border-white">
-                <img src="<?= base_url('assets/img/hero_bg.jpg') ?>" alt="Pemandu Wisata Medan" class="w-full h-80 sm:h-[420px] object-cover" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/hero_bg.jpg" alt="Pemandu Wisata Medan" class="w-full h-80 sm:h-[420px] object-cover" />
                 <div class="absolute inset-0 bg-gradient-to-t from-lokaledeep/70 via-transparent to-transparent"></div>
                 <div class="absolute bottom-5 left-5 right-5 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -368,7 +368,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <button type="button" data-quick-dest="Danau Toba" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_toba.jpg') ?>" alt="Danau Toba" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_toba.jpg" alt="Danau Toba" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Wisata Alam &amp; Budaya</span>
@@ -379,7 +379,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Tangkahan" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_tangkahan.jpg') ?>" alt="Tangkahan" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_tangkahan.jpg" alt="Tangkahan" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Ekowisata Hutan Tropis</span>
@@ -390,7 +390,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Sipiso-piso" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_sipisopiso.jpg') ?>" alt="Sipiso-piso" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_sipisopiso.jpg" alt="Sipiso-piso" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Dataran Tinggi Karo</span>
@@ -401,7 +401,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Maimun" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_heritage.jpg') ?>" alt="Istana Maimun" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_heritage.jpg" alt="Istana Maimun" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Sejarah &amp; Kuliner Kota</span>
