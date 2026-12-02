@@ -1612,6 +1612,8 @@
 
     if (protectedContent) {
       protectedContent.classList.toggle('blur-locked', !authed);
+      protectedContent.classList.toggle('pointer-events-none', !authed);
+      protectedContent.classList.toggle('select-none', !authed);
       if (authed) {
         protectedContent.removeAttribute('aria-hidden');
         protectedContent.removeAttribute('inert');
@@ -1631,6 +1633,15 @@
 
     if (bookingFlow) {
       bookingFlow.classList.toggle('hidden', !authed);
+      bookingFlow.classList.toggle('pointer-events-none', !authed);
+      bookingFlow.classList.toggle('select-none', !authed);
+      if (authed) {
+        bookingFlow.removeAttribute('aria-hidden');
+        bookingFlow.removeAttribute('inert');
+      } else {
+        bookingFlow.setAttribute('aria-hidden', 'true');
+        bookingFlow.setAttribute('inert', '');
+      }
     }
 
     if (authed) {
@@ -1774,8 +1785,7 @@
       }
     }
 
-    document.getElementById('modalAddress').textContent = g.address || '-';
-    document.getElementById('modalCoords').textContent = (g.lat && g.lng) ? `${Number(g.lat).toFixed(4)}, ${Number(g.lng).toFixed(4)}` : '-';
+    const authed = isLoggedIn();
     document.getElementById('modalSpec').textContent = g.specialization;
     document.getElementById('modalLangs').textContent = getLangNames(g).join(', ') || 'Indonesia';
     document.getElementById('modalPrice').textContent = `${formatIdr(g.price)} / hari`;
@@ -1785,33 +1795,67 @@
     const waLink = document.getElementById('modalWhatsappLink');
     const callLink = document.getElementById('modalCallLink');
     const copyBtn = document.getElementById('btnModalCopyPhone');
-    const phoneDigits = toPhoneDigits(g.phone);
-    if (phoneEl) phoneEl.textContent = formatDisplayPhone(phoneDigits);
-    if (waLink) {
-      const msg = encodeURIComponent(`Halo ${g.name}, saya tertarik dengan layanan pemandu wisata SumutGO (${g.id}).`);
-      waLink.href = phoneDigits ? `https://wa.me/${phoneDigits}?text=${msg}` : '#';
-      waLink.classList.toggle('hidden', !phoneDigits);
-    }
-    if (callLink) {
-      callLink.href = phoneDigits ? `tel:+${phoneDigits}` : '#';
-      callLink.classList.toggle('hidden', !phoneDigits);
-    }
-    if (copyBtn) {
-      copyBtn.dataset.copyPhone = phoneDigits ? `+${phoneDigits}` : '';
-      copyBtn.classList.toggle('hidden', !phoneDigits);
+    const reviewsBox = document.getElementById('modalRecentReviews');
+
+    if (authed) {
+      document.getElementById('modalAddress').textContent = g.address || '-';
+      document.getElementById('modalCoords').textContent = (g.lat && g.lng) ? `${Number(g.lat).toFixed(4)}, ${Number(g.lng).toFixed(4)}` : '-';
+
+      const phoneDigits = toPhoneDigits(g.phone);
+      if (phoneEl) phoneEl.textContent = formatDisplayPhone(phoneDigits);
+      if (waLink) {
+        const msg = encodeURIComponent(`Halo ${g.name}, saya tertarik dengan layanan pemandu wisata SumutGO (${g.id}).`);
+        waLink.href = phoneDigits ? `https://wa.me/${phoneDigits}?text=${msg}` : '#';
+        waLink.classList.toggle('hidden', !phoneDigits);
+      }
+      if (callLink) {
+        callLink.href = phoneDigits ? `tel:+${phoneDigits}` : '#';
+        callLink.classList.toggle('hidden', !phoneDigits);
+      }
+      if (copyBtn) {
+        copyBtn.dataset.copyPhone = phoneDigits ? `+${phoneDigits}` : '';
+        copyBtn.classList.toggle('hidden', !phoneDigits);
+      }
+
+      document.getElementById('modalDestName').textContent = g.destName || '-';
+      document.getElementById('modalCulName').textContent = g.culinaryName || '-';
+      document.getElementById('modalHotelName').textContent = g.hotelName || '-';
+      document.getElementById('modalTransName').textContent = g.transportName || '-';
+
+      renderGuideRecentReviews(g);
+    } else {
+      // Proteksi DOM (Anti-Inspect Element): jangan render data sensitif asli saat guest
+      document.getElementById('modalAddress').textContent = 'Jl. ••••••••••••••••, Medan (Terkunci)';
+      document.getElementById('modalCoords').textContent = '3.••••, 98.••••';
+      if (phoneEl) phoneEl.textContent = '+62 8••-••••-••••';
+      if (waLink) {
+        waLink.href = '#';
+        waLink.classList.add('hidden');
+      }
+      if (callLink) {
+        callLink.href = '#';
+        callLink.classList.add('hidden');
+      }
+      if (copyBtn) {
+        copyBtn.dataset.copyPhone = '';
+        copyBtn.classList.add('hidden');
+      }
+
+      document.getElementById('modalDestName').textContent = '•••••••••••• (Terkunci)';
+      document.getElementById('modalCulName').textContent = '•••••••••••• (Terkunci)';
+      document.getElementById('modalHotelName').textContent = '•••••••••••• (Terkunci)';
+      document.getElementById('modalTransName').textContent = '•••••••••••• (Terkunci)';
+
+      if (reviewsBox) {
+        reviewsBox.innerHTML = '<div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-muted">Ulasan tamu hanya dapat dilihat setelah masuk.</div>';
+      }
     }
 
-    document.getElementById('modalDestName').textContent = g.destName || '-';
-    document.getElementById('modalCulName').textContent = g.culinaryName || '-';
-    document.getElementById('modalHotelName').textContent = g.hotelName || '-';
-    document.getElementById('modalTransName').textContent = g.transportName || '-';
-
-    renderGuideRecentReviews(g);
     populateBookingMasterSelects(g, Boolean(opts.preserveSelection));
 
     const mpEl = document.getElementById('bookMeetingPoint');
     if (mpEl) {
-      mpEl.placeholder = g.address || 'Contoh: Lobby Hotel / Bandara Kualanamu';
+      mpEl.placeholder = authed ? (g.address || 'Contoh: Lobby Hotel / Bandara Kualanamu') : 'Masuk untuk mengisi titik temu';
     }
 
     updateBookingPricingAndPresets();
@@ -2975,9 +3019,12 @@
       openCompareModal();
     }
 
-    // 3. Jika Modal Detail Pemandu sedang terbuka, langsung hilangkan/terapkan blur!
+    // 3. Jika Modal Detail Pemandu sedang terbuka, perbarui DOM (mask/unmask data sensitif) & status blur!
     const guideModal = document.getElementById('guideModal');
     if (guideModal && !guideModal.classList.contains('hidden')) {
+      if (state.activeGuideDetail) {
+        populateGuideModalData(state.activeGuideDetail, { preserveSelection: true });
+      }
       applyGuideModalBlurState();
     }
 

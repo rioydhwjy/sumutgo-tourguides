@@ -918,18 +918,18 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
           <!-- OVERLAY BLUR GATE SAAT GUEST -->
           <div id="guideModalBlurOverlay" class="hidden absolute inset-0 z-10">
-            <div class="w-full h-full flex items-center justify-center p-4 bg-white/55 backdrop-blur-[3px]">
-            <div class="bg-white/95 border border-lokaleborder rounded-2xl p-5 shadow-xl max-w-sm w-full text-center space-y-3">
+            <div class="w-full h-full flex items-center justify-center p-4 bg-white/65 backdrop-blur-md">
+            <div class="bg-white/95 border border-lokaleborder rounded-2xl p-5 shadow-xl max-w-md w-full text-center space-y-3">
               <div class="w-11 h-11 mx-auto rounded-full bg-lokalesoft border border-lokaleborder text-lokale flex items-center justify-center">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
               </div>
               <div>
-                <h4 class="font-display font-extrabold text-sm text-ink">Detail Lengkap Pemandu Terkunci</h4>
-                <p class="text-[11px] text-muted mt-1 leading-relaxed">Masuk atau daftar akun SumutGO untuk melihat kontak WhatsApp, alamat basecamp, mitra hotel &amp; armada, serta ulasan tamu.</p>
+                <h4 class="font-display font-extrabold text-sm text-ink">Kontak &amp; Detail Lengkap Pemandu Terkunci</h4>
+                <p class="text-[11px] text-muted mt-1 leading-relaxed">Masuk atau daftar akun SumutGO untuk membuka nomor WhatsApp, alamat basecamp, rekomendasi mitra, ulasan tamu, serta melakukan booking.</p>
               </div>
-              <div class="flex items-center justify-center gap-2 pt-1">
-                <button id="btnModalGateLogin" type="button" class="px-5 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-bold transition shadow-sm">Masuk</button>
-                <button id="btnModalGateRegister" type="button" class="px-5 py-2 rounded-full bg-lokalesoft hover:bg-lokale/15 text-lokale border border-lokaleborder text-xs font-bold transition">Daftar Gratis</button>
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                <button id="btnModalGateLogin" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-bold transition shadow-md shadow-lokale/20">Masuk untuk Melihat Kontak &amp; Booking</button>
+                <button id="btnModalGateRegister" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-lokalesoft hover:bg-lokale/15 text-lokale border border-lokaleborder text-xs font-bold transition">Daftar Gratis</button>
               </div>
             </div>
             </div>
