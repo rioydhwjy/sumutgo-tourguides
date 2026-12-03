@@ -617,6 +617,10 @@ $adminUrl = $scriptDir . '/index.php/admin';
               <option value="halte">Halte</option>
               <option value="pelabuhan">Pelabuhan</option>
             </select>
+            <label class="inline-flex items-center gap-2 font-semibold text-emerald-800 cursor-pointer pl-2 border-l border-lokaleborder">
+              <input type="checkbox" id="chkShowWisataNodes" class="accent-emerald-600" />
+              <span>Tampilkan Destinasi Wisata (JejakSumut)</span>
+            </label>
           </div>
           <div class="flex items-center gap-2">
             <span id="transportNodesStatus" class="text-[11px] text-muted">Centang untuk memuat simpul Bandara, Stasiun &amp; Terminal</span>
@@ -821,16 +825,42 @@ $adminUrl = $scriptDir . '/index.php/admin';
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <h2 class="font-display font-extrabold text-xl text-ink">Direktori Destinasi &amp; Mitra Perjalanan</h2>
-              <p class="text-xs text-muted mt-0.5">Pilih destinasi, kuliner, hotel, atau armada untuk melihat pemandu yang melayaninya.</p>
+              <p class="text-xs text-muted mt-0.5">Pilih destinasi, kuliner, hotel, atau penyedia transportasi untuk melihat detail layanan.</p>
             </div>
             <div class="flex flex-wrap gap-1.5 bg-lokalesoft p-1 rounded-full border border-lokaleborder">
-              <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (<?= count($destinations ?? []) ?>)</button>
+              <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (0)</button>
               <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Kuliner (<?= count($culinaries ?? []) ?>)</button>
               <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Hotel (<?= count($hotels ?? []) ?>)</button>
-              <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Transportasi (<?= count($transports ?? []) ?>)</button>
+              <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Transportasi (0)</button>
+            </div>
+          </div>
+          <div id="ecoWisataFilterBar" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-lokalesoft/30 p-3 rounded-2xl border border-lokaleborder">
+            <div class="sm:col-span-4">
+              <input id="ecoWisataSearch" type="text" placeholder="Cari wisata (mis. Danau Toba, Berastagi)..." class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none focus:ring-2 focus:ring-lokale/30" />
+            </div>
+            <div class="sm:col-span-3">
+              <select id="ecoWisataKategori" class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Semua Kategori</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <select id="ecoWisataKota" class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Semua Kabupaten/Kota</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex gap-1.5">
+              <button id="btnEcoWisataSearch" type="button" class="flex-1 py-2 px-3 rounded-xl bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition">Cari</button>
+              <button id="btnEcoWisataReset" type="button" class="py-2 px-2.5 rounded-xl border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold text-xs transition">Reset</button>
             </div>
           </div>
           <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+          <div id="ecoWisataPagination" class="hidden flex items-center justify-between pt-2 text-xs text-muted">
+            <span id="ecoWisataPageInfo">Halaman 1</span>
+            <div class="flex gap-2">
+              <button id="btnEcoWisataPrev" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Sebelumnya</button>
+              <button id="btnEcoWisataNext" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Berikutnya</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1341,6 +1371,67 @@ $adminUrl = $scriptDir . '/index.php/admin';
         <div id="myBookingsList" class="space-y-3"></div>
       </div>
     </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL WISATA (JEJAKSUMUT API) -->
+  <div id="wisataDetailModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
+    <div data-modal-backdrop="wisataDetailModal" class="min-h-full flex items-center justify-center">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col p-6 space-y-4">
+        <div class="flex justify-between items-start gap-3 border-b border-slate-100 pb-3 shrink-0">
+          <div>
+            <span id="wdModalCategoryBadge" class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-lokalesoft border border-lokaleborder text-lokale">Wisata</span>
+            <h3 id="wdModalTitle" class="font-display font-bold text-lg text-ink mt-1">Detail Destinasi Wisata</h3>
+            <p id="wdModalSubtitle" class="text-[11px] text-muted mt-0.5"></p>
+          </div>
+          <button id="btnCloseWisataDetailModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale font-bold transition shrink-0">&times;</button>
+        </div>
+        <div id="wdModalBody" class="text-xs space-y-3 overflow-y-auto flex-1 pr-1"></div>
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] text-muted">Sumber data: JejakSumut Tourism API</span>
+          <a id="wdModalExternalLink" href="https://jejaksumut.vulnera.web.id/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition shadow-sm">
+            <span>Lanjut ke Web JejakSumut</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENYEDIA TRANSPORTASI (JADWAL & TARIF) -->
+  <div id="transportProviderModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
+    <div data-modal-backdrop="transportProviderModal" class="min-h-full flex items-center justify-center">
+      <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col p-6 space-y-4">
+        <div class="flex justify-between items-start gap-3 border-b border-slate-100 pb-3 shrink-0">
+          <div>
+            <span id="tpModalModeBadge" class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-lokalesoft border border-lokaleborder text-lokale">Transportasi</span>
+            <h3 id="tpModalTitle" class="font-display font-bold text-lg text-ink mt-1">Rute &amp; Tarif Penyedia</h3>
+            <p id="tpModalSubtitle" class="text-[11px] text-muted mt-0.5"></p>
+          </div>
+          <button id="btnCloseTransportProviderModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale font-bold transition shrink-0">&times;</button>
+        </div>
+        <div id="tpModalSearchBar" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 shrink-0">
+          <div class="sm:col-span-5">
+            <label for="tpFilterAsal" class="block text-[10px] font-semibold uppercase tracking-wider text-muted mb-1">Dari Mana (Asal)</label>
+            <input id="tpFilterAsal" type="text" placeholder="Cari asal (mis. Medan, KNO)..." class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-lokalesoft/30 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-lokale/30 focus:bg-white" />
+          </div>
+          <div class="sm:col-span-5">
+            <label for="tpFilterTujuan" class="block text-[10px] font-semibold uppercase tracking-wider text-muted mb-1">Ke Mana (Tujuan)</label>
+            <input id="tpFilterTujuan" type="text" placeholder="Cari tujuan (mis. Aceh, Siantar)..." class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-lokalesoft/30 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-lokale/30 focus:bg-white" />
+          </div>
+          <div class="sm:col-span-2 flex items-end">
+            <button id="btnTpFilterReset" type="button" class="w-full py-2 px-3 rounded-xl border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold text-xs transition">Reset</button>
+          </div>
+        </div>
+        <div id="tpModalBody" class="text-xs space-y-3 overflow-y-auto flex-1 pr-1"></div>
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] text-muted">Ingin memesan tiket langsung melalui layanan Transport API?</span>
+          <a id="tpModalExternalLink" href="https://transport-aplication.wrldapp.xyz" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition shadow-sm">
+            <span>Lanjut ke Web Pemesanan</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
     </div>
   </div>
 
