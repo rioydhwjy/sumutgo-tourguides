@@ -19,24 +19,19 @@ class TourGuideController extends BaseController
         // 2. Ambil statistik ringkasan
         $stats = $model->getSummaryStats();
 
-        // 3. Ambil data master untuk filter dropdown
-        $specializations = $masterModel->getItems('specializations');
-        $languages = $masterModel->getItems('languages');
-        $destinations = $masterModel->getItems('destinations');
-        $culinaries = $masterModel->getItems('culinaries');
-        $hotels = $masterModel->getItems('hotels');
-        $transports = $masterModel->getItems('transports');
+        // 3. Ambil data master untuk filter dropdown (cached 5 menit; di-invalidate saat mutasi master)
+        $masterAll = cache()->remember('sumutgo_master_all', 300, static fn (): array => $masterModel->getAllMaster());
 
         return view('tour_guides/index', [
             'title'           => 'SumutGO | Pemandu Wisata Resmi Medan & Sumatera Utara',
             'guides'          => $guides,
             'stats'           => $stats,
-            'specializations' => $specializations,
-            'languages'       => $languages,
-            'destinations'    => $destinations,
-            'culinaries'      => $culinaries,
-            'hotels'          => $hotels,
-            'transports'      => $transports,
+            'specializations' => $masterAll['specializations'] ?? [],
+            'languages'       => $masterAll['languages'] ?? [],
+            'destinations'    => $masterAll['destinations'] ?? [],
+            'culinaries'      => $masterAll['culinaries'] ?? [],
+            'hotels'          => $masterAll['hotels'] ?? [],
+            'transports'      => $masterAll['transports'] ?? [],
         ]);
     }
 

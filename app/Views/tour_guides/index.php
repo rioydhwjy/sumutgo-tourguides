@@ -20,19 +20,109 @@ $culinaries = $culinaries ?? [];
 $hotels = $hotels ?? [];
 $transports = $transports ?? [];
 
+$deriveMasterFromGuides = static function (array $guideRows, string $nestedKey, string $idKey, string $codeAlias, string $nameAlias, string $codeField, string $nameField): array {
+    $map = [];
+    foreach ($guideRows as $g) {
+        $nested = is_array($g[$nestedKey] ?? null) ? $g[$nestedKey] : [];
+        $code = trim((string) ($nested['code'] ?? ($g[$codeAlias] ?? '')));
+        $name = trim((string) ($nested['name'] ?? ($g[$nameAlias] ?? '')));
+        $id = $nested['id'] ?? null;
+        if ($code === '' && $name === '') {
+            continue;
+        }
+        $mapKey = $code !== '' ? $code : $name;
+        if (! isset($map[$mapKey])) {
+            $map[$mapKey] = [
+                $idKey     => $id,
+                $codeField => $code !== '' ? $code : $name,
+                $nameField => $name !== '' ? $name : $code,
+            ];
+        }
+    }
+    ksort($map, SORT_NATURAL | SORT_FLAG_CASE);
+    return array_values($map);
+};
+
+if (empty($destinations) && ! empty($guides)) {
+    $destinations = $deriveMasterFromGuides($guides, 'primary_destination', 'destination_id', 'destId', 'destName', 'destination_code', 'destination_name');
+}
+if (empty($culinaries) && ! empty($guides)) {
+    $culinaries = $deriveMasterFromGuides($guides, 'recommended_culinary', 'culinary_id', 'culinaryId', 'culinaryName', 'culinary_code', 'culinary_name');
+}
+if (empty($hotels) && ! empty($guides)) {
+    $hotels = $deriveMasterFromGuides($guides, 'partner_hotel', 'hotel_id', 'hotelId', 'hotelName', 'hotel_code', 'hotel_name');
+}
+if (empty($transports) && ! empty($guides)) {
+    $transports = $deriveMasterFromGuides($guides, 'default_transport', 'transport_id', 'transportId', 'transportName', 'transport_code', 'transport_name');
+}
+
 $totalGuides = count($guides);
 $availableGuides = (int) ($stats['available_guides'] ?? count(array_filter($guides, static fn ($g) => ($g['status'] ?? '') === 'Tersedia')));
 $totalReviews = array_sum(array_map(static fn ($g) => (int) ($g['reviews'] ?? 0), $guides));
 $avgRatingFormatted = number_format((float) ($stats['avg_rating'] ?? 4.73), 2, '.', '');
-$totalLanguages = count($languages);
-$totalSpecs = count($specializations);
-$districtList = array_values(array_unique(array_filter(array_map(static fn ($g) => (string) ($g['district'] ?? ''), $guides), static fn ($d) => $d !== '' && $d !== 'Kota Medan' && $d !== 'Medan')));
+
+$specCounts = [];
+$langCounts = [];
+foreach ($guides as $g) {
+    $spName = trim((string) ($g['specialization'] ?? ''));
+    if ($spName !== '') {
+        $specCounts[$spName] = ($specCounts[$spName] ?? 0) + 1;
+    }
+
+    $guideLangs = [];
+    if (! empty($g['language_names']) && is_array($g['language_names'])) {
+        $guideLangs = $g['language_names'];
+    } elseif (! empty($g['languages']) && is_array($g['languages'])) {
+        foreach ($g['languages'] as $l) {
+            $ln = is_array($l) ? ($l['language_name'] ?? '') : (string) $l;
+            if (trim((string) $ln) !== '') {
+                $guideLangs[] = trim((string) $ln);
+            }
+        }
+    } elseif (! empty($g['spoken_languages']) && is_string($g['spoken_languages'])) {
+        $guideLangs = array_map('trim', explode(',', $g['spoken_languages']));
+    }
+
+    foreach (array_unique(array_filter($guideLangs, static fn ($ln) => $ln !== '')) as $ln) {
+        $langCounts[$ln] = ($langCounts[$ln] ?? 0) + 1;
+    }
+}
+
+if (empty($specCounts) && ! empty($specializations)) {
+    foreach ($specializations as $sp) {
+        $spName = trim((string) ($sp['specialization_name'] ?? ''));
+        if ($spName !== '') {
+            $specCounts[$spName] = 0;
+        }
+    }
+}
+if (empty($langCounts) && ! empty($languages)) {
+    foreach ($languages as $lg) {
+        $lgName = trim((string) ($lg['language_name'] ?? ''));
+        if ($lgName !== '') {
+            $langCounts[$lgName] = 0;
+        }
+    }
+}
+
+ksort($specCounts, SORT_NATURAL | SORT_FLAG_CASE);
+ksort($langCounts, SORT_NATURAL | SORT_FLAG_CASE);
+
+$totalLanguages = count($langCounts);
+$totalSpecs = count($specCounts);
+$districtList = array_values(array_unique(array_filter(array_map(static fn ($g) => trim((string) ($g['district'] ?? '')), $guides), static fn ($d) => $d !== '' && $d !== 'Kota Medan' && $d !== 'Medan')));
+sort($districtList, SORT_NATURAL | SORT_FLAG_CASE);
 $districtCount = count($districtList) ?: 15;
 $prices = array_column($guides, 'price');
 $minGuidePrice = ! empty($prices) ? (int) (floor(min($prices) / 25000) * 25000) : 250000;
 $maxGuidePrice = ! empty($prices) ? (int) (ceil(max($prices) / 25000) * 25000) : 850000;
 $lastGuideCode = ! empty($guides) ? (string) ($guides[count($guides) - 1]['id'] ?? 'TG-150') : 'TG-150';
 $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+if ($scriptDir === '/') {
+    $scriptDir = '';
+}
+$adminUrl = $scriptDir . '/index.php/admin';
 ?>
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
@@ -124,48 +214,68 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
         <button type="button" data-main-tab="directory" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition bg-lokale text-white shadow-sm">Beranda &amp; Pemandu</button>
         <button type="button" data-main-tab="map" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
         <button type="button" data-main-tab="planner" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
-        <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
+        <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Analitik Pemandu</button>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btnToggleCompareModal" type="button" class="px-3 py-2 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-xs font-semibold border border-lokaleborder transition flex items-center gap-1.5">
-          <span class="hidden sm:inline">Bandingkan</span>
-          <span class="sm:hidden">Banding</span>
-          <span id="compareCountBadge" class="px-1.5 py-0.5 rounded-full bg-lokale text-white text-[10px] font-bold">0</span>
-        </button>
-        <button id="btnFilterFavorites" type="button" class="px-3 py-2 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center gap-1 transition">
-          <span class="text-rose-500">♥</span>
-          <span id="favCountBadge" class="font-mono text-[11px]">0</span>
+      <div class="relative shrink-0" id="navActionMenuWrapper">
+        <button id="btnNavActionMenu" type="button" aria-expanded="false" aria-haspopup="true" class="px-3.5 py-2 rounded-full bg-white hover:bg-lokalesoft text-ink border border-lokaleborder text-xs font-semibold shadow-sm transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-lokale shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <span>Menu</span>
+          <svg id="navActionMenuChevron" class="w-3.5 h-3.5 text-muted transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
         </button>
 
-        <!-- AUTH: GUEST STATE -->
-        <div id="navAuthGuest" class="flex items-center gap-1.5 pl-1 border-l border-slate-200">
-          <button id="btnNavLogin" type="button" class="px-3.5 py-2 rounded-full bg-white hover:bg-lokalesoft text-lokale border border-lokaleborder text-xs font-semibold transition">Masuk</button>
-          <button id="btnNavRegister" type="button" class="px-3.5 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-semibold shadow-sm shadow-lokale/20 transition">Daftar</button>
-        </div>
-
-        <!-- AUTH: LOGGED IN STATE -->
-        <div id="navAuthUser" class="hidden">
-          <div class="flex items-center gap-1.5 pl-1 border-l border-slate-200">
-            <button id="btnOpenMyBookings" type="button" class="px-3 py-2 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale border border-lokaleborder text-xs font-semibold transition flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-              <span id="btnOpenMyBookingsText" class="hidden md:inline">Booking Saya</span>
+        <div id="navActionDropdown" class="hidden absolute right-0 mt-2.5 w-64 rounded-2xl bg-white border border-lokaleborder shadow-xl shadow-slate-900/10 p-2.5 z-50">
+          <div class="px-1.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">Aktivitas &amp; Pilihan</div>
+          <div class="space-y-1.5">
+            <button id="btnToggleCompareModal" type="button" class="w-full px-3 py-2 rounded-xl bg-lokalesoft/70 hover:bg-lokale hover:text-white text-lokale border border-lokaleborder/60 text-xs font-semibold transition flex items-center justify-between">
+              <span class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                <span>Bandingkan</span>
+              </span>
+              <span id="compareCountBadge" class="px-2 py-0.5 rounded-full bg-lokale text-white text-[10px] font-bold">0</span>
             </button>
-            <button id="btnOpenAdminConfirm" type="button" class="hidden px-3 py-2 rounded-full bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition">
-              <span class="inline-flex items-center gap-1.5">
+            <button id="btnFilterFavorites" type="button" class="w-full px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-xs font-semibold text-ink flex items-center justify-between transition">
+              <span class="flex items-center gap-2">
+                <span class="fav-heart-icon text-rose-500 text-sm leading-none">♥</span>
+                <span>Favorit</span>
+              </span>
+              <span id="favCountBadge" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-mono text-[10px] font-bold">0</span>
+            </button>
+          </div>
+
+          <div class="my-2 border-t border-slate-100"></div>
+
+          <!-- AUTH: GUEST STATE -->
+          <div id="navAuthGuest" class="space-y-1.5">
+            <button id="btnNavLogin" type="button" class="w-full px-3 py-2 rounded-xl bg-white hover:bg-lokalesoft text-lokale border border-lokaleborder text-xs font-semibold transition text-center">Masuk</button>
+            <button id="btnNavRegister" type="button" class="w-full px-3 py-2 rounded-xl bg-lokale hover:bg-lokaledark text-white text-xs font-semibold shadow-sm shadow-lokale/20 transition text-center">Daftar</button>
+          </div>
+
+          <!-- AUTH: LOGGED IN STATE -->
+          <div id="navAuthUser" class="hidden space-y-1.5">
+            <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-lokalesoft/50 border border-lokaleborder/70">
+              <span id="navUserAvatar" class="w-7 h-7 rounded-full bg-lokale text-white text-[11px] font-bold flex items-center justify-center shrink-0">U</span>
+              <div class="min-w-0 flex-1">
+                <div id="navUserName" class="text-xs font-semibold text-ink truncate">-</div>
+                <span id="navUserRoleBadge" class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-lokalesoft text-lokale border-lokaleborder">wisatawan</span>
+              </div>
+            </div>
+            <button id="btnOpenMyBookings" type="button" class="w-full px-3 py-2 rounded-xl bg-lokalesoft hover:bg-lokale hover:text-white text-lokale border border-lokaleborder text-xs font-semibold transition flex items-center gap-2">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+              <span id="btnOpenMyBookingsText">Booking Saya</span>
+            </button>
+            <button id="btnOpenAdminConfirm" type="button" class="hidden w-full px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition text-left">
+              <span class="inline-flex items-center gap-2">
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                <span class="hidden md:inline">Konfirmasi Admin</span>
+                <span>Konfirmasi Admin</span>
               </span>
             </button>
-            <a id="navAdminQuickLink" href="<?= site_url('admin') ?>" class="hidden px-3 py-2 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin</a>
-            <div class="flex items-center gap-2 bg-white border border-lokaleborder rounded-full pl-1.5 pr-1.5 py-1 shadow-sm">
-              <span id="navUserAvatar" class="w-6 h-6 rounded-full bg-lokale text-white text-[10px] font-bold flex items-center justify-center shrink-0">U</span>
-              <div class="hidden sm:flex items-center gap-1.5">
-                <span id="navUserName" class="text-xs font-semibold text-ink max-w-[110px] truncate">-</span>
-                <span id="navUserRoleBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-lokalesoft text-lokale border-lokaleborder">wisatawan</span>
-              </div>
-              <button id="btnNavLogout" type="button" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-[11px] font-semibold transition">Keluar</button>
-            </div>
+            <a id="navAdminQuickLink" href="<?= esc($adminUrl) ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition text-center">Portal Admin</a>
+            <button id="btnNavLogout" type="button" class="w-full px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-xs font-semibold transition text-center">Keluar</button>
           </div>
         </div>
       </div>
@@ -175,7 +285,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
       <button type="button" data-main-tab="directory" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokale text-white">Beranda &amp; Pemandu</button>
       <button type="button" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Peta Basecamp</button>
       <button type="button" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Kalkulator Trip</button>
-      <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Destinasi &amp; Mitra</button>
+      <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Analitik Pemandu</button>
     </div>
   </header>
 
@@ -211,7 +321,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <div class="lg:col-span-6">
               <div class="relative rounded-[2rem] overflow-hidden shadow-2xl shadow-lokale/10 border-4 border-white">
-                <img src="<?= base_url('assets/img/hero_bg.jpg') ?>" alt="Pemandu Wisata Medan" class="w-full h-80 sm:h-[420px] object-cover" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/hero_bg.jpg" alt="Pemandu Wisata Medan" class="w-full h-80 sm:h-[420px] object-cover" />
                 <div class="absolute inset-0 bg-gradient-to-t from-lokaledeep/70 via-transparent to-transparent"></div>
                 <div class="absolute bottom-5 left-5 right-5 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -227,7 +337,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <!-- STATS STRIP (MIRRORS KAB/KOTA, TEMAN LOKALE, OUTLET) -->
           <div class="mt-14 bg-white rounded-3xl border border-lokaleborder shadow-sm p-6 sm:p-8 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center lg:divide-x divide-slate-100">
             <div class="py-2 lg:py-0">
-              <div class="font-display font-extrabold text-3xl sm:text-4xl text-lokale"><?= $districtCount ?></div>
+              <div id="statTotalDistricts" class="font-display font-extrabold text-3xl sm:text-4xl text-lokale"><?= $districtCount ?></div>
               <div class="text-xs sm:text-sm font-medium text-muted mt-1">Kecamatan Medan</div>
             </div>
             <div class="py-2 lg:py-0">
@@ -263,7 +373,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <button type="button" data-quick-dest="Danau Toba" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_toba.jpg') ?>" alt="Danau Toba" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_toba.jpg" alt="Danau Toba" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Wisata Alam &amp; Budaya</span>
@@ -274,7 +384,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Tangkahan" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_tangkahan.jpg') ?>" alt="Tangkahan" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_tangkahan.jpg" alt="Tangkahan" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Ekowisata Hutan Tropis</span>
@@ -285,7 +395,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Sipiso-piso" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_sipisopiso.jpg') ?>" alt="Sipiso-piso" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_sipisopiso.jpg" alt="Sipiso-piso" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Dataran Tinggi Karo</span>
@@ -296,7 +406,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
             <button type="button" data-quick-dest="Maimun" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
-                <img src="<?= base_url('assets/img/card_heritage.jpg') ?>" alt="Istana Maimun" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_heritage.jpg" alt="Istana Maimun" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
               </div>
               <div class="pt-4 pb-2 px-2">
                 <span class="text-[11px] font-semibold text-lokale">Sejarah &amp; Kuliner Kota</span>
@@ -335,8 +445,8 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterSpec" class="block text-[11px] font-semibold text-muted mb-1">Spesialisasi Tur</label>
                 <select id="filterSpec" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Spesialisasi (<?= $totalSpecs ?>)</option>
-                  <?php foreach ($specializations as $sp): ?>
-                    <option value="<?= esc($sp['specialization_name']) ?>"><?= esc($sp['specialization_name']) ?></option>
+                  <?php foreach ($specCounts as $spName => $spCount): ?>
+                    <option value="<?= esc($spName) ?>"><?= esc($spName) ?> (<?= $spCount ?>)</option>
                   <?php endforeach; ?>
                 </select>
               </div>
@@ -353,8 +463,8 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterLang" class="block text-[11px] font-semibold text-muted mb-1">Bahasa</label>
                 <select id="filterLang" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Bahasa (<?= $totalLanguages ?>)</option>
-                  <?php foreach ($languages as $lg): ?>
-                    <option value="<?= esc($lg['language_name']) ?>"><?= esc($lg['language_name']) ?></option>
+                  <?php foreach ($langCounts as $lgName => $lgCount): ?>
+                    <option value="<?= esc($lgName) ?>"><?= esc($lgName) ?> (<?= $lgCount ?>)</option>
                   <?php endforeach; ?>
                 </select>
               </div>
@@ -362,6 +472,9 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
                 <label for="filterDistrict" class="block text-[11px] font-semibold text-muted mb-1">Kecamatan</label>
                 <select id="filterDistrict" class="w-full bg-white border border-lokaleborder rounded-xl px-3 py-2.5 text-xs text-ink focus:outline-none">
                   <option value="ALL">Semua Kecamatan (<?= $districtCount ?>)</option>
+                  <?php foreach ($districtList as $distName): ?>
+                    <option value="<?= esc($distName) ?>"><?= esc(str_starts_with($distName, 'Medan ') ? 'Kec. ' . $distName : $distName) ?></option>
+                  <?php endforeach; ?>
                 </select>
               </div>
             </div>
@@ -442,7 +555,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
           <div class="md:col-span-8 space-y-3">
             <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-ink">Sertifikasi &amp; Jaminan Kualitas Pemandu</h2>
             <p class="text-sm text-muted leading-relaxed">
-              Kami berkomitmen memberikan pengalaman perjalanan terbaik di Medan dan Sumatera Utara. Seluruh <?= $totalGuides ?> pemandu terverifikasi di Google Maps, tersebar di <?= $districtCount ?> kecamatan, menguasai <?= $totalLanguages ?> bahasa, serta terintegrasi dengan mitra Wisata, Kuliner, Hotel, dan Transportasi.
+              Kami berkomitmen memberikan pengalaman perjalanan terbaik di Medan dan Sumatera Utara. Seluruh <?= $totalGuides ?> pemandu terverifikasi di Google Maps, tersebar di <span id="certDistrictCount"><?= $districtCount ?></span> kecamatan, menguasai <?= $totalLanguages ?> bahasa, serta terintegrasi dengan mitra Wisata, Kuliner, Hotel, dan Transportasi.
             </p>
           </div>
         </div>
@@ -461,7 +574,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             </div>
             <div class="lg:col-span-4 flex lg:justify-end">
               <button type="button" id="btnPartnershipOpenEco" class="px-8 py-3.5 rounded-full bg-white hover:bg-sand text-lokale font-bold text-sm shadow-lg transition">
-                Lihat Daftar Destinasi &amp; Mitra
+                Lihat Analitik Pemandu
               </button>
             </div>
           </div>
@@ -690,23 +803,13 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
       </div>
     </section>
 
-    <!-- TAB 4: DESTINASI & MITRA PERJALANAN -->
+    <!-- TAB 4: ANALITIK PEMANDU -->
     <section id="view-analytics" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto space-y-6">
-        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
-              <h2 class="font-display font-extrabold text-xl text-ink">Direktori Destinasi &amp; Mitra Perjalanan</h2>
-              <p class="text-xs text-muted mt-0.5">Pilih destinasi, kuliner, hotel, atau armada untuk melihat pemandu yang melayaninya.</p>
-            </div>
-            <div class="flex flex-wrap gap-1.5 bg-lokalesoft p-1 rounded-full border border-lokaleborder">
-              <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (<?= count($destinations ?? []) ?>)</button>
-              <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Kuliner (<?= count($culinaries ?? []) ?>)</button>
-              <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Hotel (<?= count($hotels ?? []) ?>)</button>
-              <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale transition">Transportasi (<?= count($transports ?? []) ?>)</button>
-            </div>
-          </div>
-          <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-lokale">Statistik Layanan Pemandu</span>
+          <h2 class="font-display font-extrabold text-xl text-ink mt-0.5">Analitik &amp; Sebaran Pemandu Resmi</h2>
+          <p class="text-xs text-muted mt-0.5">Ringkasan rata-rata tarif per spesialisasi, penguasaan bahasa, dan ketersediaan <?= $totalGuides ?> pemandu wisata aktif.</p>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div class="bg-white rounded-3xl border border-lokaleborder p-5 shadow-sm"><h3 class="text-xs font-bold uppercase text-lokale mb-3">Rata-Rata Tarif Minat Wisata (Ribu Rp)</h3><div class="relative h-64"><canvas id="chartSpecializations"></canvas></div></div>
@@ -736,7 +839,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
     </div>
     <div class="max-w-7xl mx-auto pt-6 text-[11px] text-sky-200/70 flex flex-wrap items-center justify-between gap-2">
       <span>© Copyright 2026 SumutGO Medan. All Rights Reserved.</span>
-      <a href="<?= site_url('admin') ?>" class="text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
+      <a id="footerAdminLink" href="<?= esc($adminUrl) ?>" class="hidden text-sky-200/70 hover:text-white underline-offset-2 hover:underline transition">Portal Admin &amp; API &rarr;</a>
     </div>
   </footer>
 
@@ -744,26 +847,27 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
   <div id="guideModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
     <div data-modal-backdrop="guideModal" class="min-h-full flex items-center justify-center">
     <div class="bg-white border border-lokaleborder rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
-      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 z-20 bg-white">
-        <div>
+      <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 sticky top-0 z-20 bg-white">
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <span id="modalGuideId" class="text-[11px] font-mono font-bold text-lokale uppercase">TG-001</span>
             <span id="modalGuideDutyUntil" class="hidden"></span>
           </div>
-          <h3 id="modalGuideName" class="text-lg font-display font-extrabold text-ink">-</h3>
+          <h3 id="modalGuideName" class="text-lg font-display font-extrabold text-ink truncate">-</h3>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs">
+            <span id="modalAgency" class="font-semibold text-muted">-</span>
+            <span id="modalAgencyPeers" class="hidden"></span>
+          </div>
         </div>
-        <button id="btnCloseGuideModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition">&times;</button>
+        <button id="btnCloseGuideModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition shrink-0">&times;</button>
       </div>
 
       <div class="p-6 space-y-5 text-xs">
         <!-- Ringkasan Publik Pemandu (Selalu Tajam) -->
-        <div class="flex flex-wrap justify-between gap-3 bg-lokalesoft/60 p-4 rounded-2xl border border-lokaleborder">
-          <div>
-            <div id="modalAgency" class="font-bold text-sm text-ink">-</div>
-            <div class="flex flex-wrap items-center gap-2 mt-2">
-              <span id="modalSpec" class="px-2.5 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale font-semibold text-[11px]">-</span>
-              <span id="modalLangs" class="text-[11px] font-medium text-ink">-</span>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-lokalesoft/60 p-4 rounded-2xl border border-lokaleborder">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalSpec" class="px-2.5 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale font-semibold text-[11px]">-</span>
+            <span id="modalLangs" class="text-[11px] font-medium text-ink">-</span>
           </div>
           <div class="text-right">
             <div id="modalPrice" class="font-mono font-bold text-base text-lokale">-</div>
@@ -799,11 +903,16 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Destinasi Utama</span><strong id="modalDestName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Kuliner Rekomendasi</span><strong id="modalCulName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Hotel Mitra</span><strong id="modalHotelName" class="text-ink block mt-0.5">-</strong></div>
-              <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Armada Transportasi</span><strong id="modalTransName" class="text-ink block mt-0.5">-</strong></div>
+            <div class="space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Rekomendasi Destinasi Utama</span><strong id="modalDestName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Kuliner Sekitar Basecamp</span><strong id="modalCulName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Rujukan Hotel Mitra</span><strong id="modalHotelName" class="text-ink block mt-0.5">-</strong></div>
+                <div class="bg-white border border-lokaleborder/70 p-3 rounded-2xl"><span class="text-[10px] text-lokale font-bold uppercase tracking-wide block">Armada Default</span><strong id="modalTransName" class="text-ink block mt-0.5">-</strong></div>
+              </div>
+              <p class="text-[11px] text-muted bg-white/80 border border-lokaleborder/60 rounded-xl px-3 py-2 leading-relaxed">
+                <strong class="text-ink">Catatan:</strong> Destinasi, penginapan, dan armada di atas merupakan rekomendasi default pemandu dan tetap dapat disesuaikan saat pemesanan.
+              </p>
             </div>
 
             <div class="space-y-2">
@@ -814,18 +923,18 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
 
           <!-- OVERLAY BLUR GATE SAAT GUEST -->
           <div id="guideModalBlurOverlay" class="hidden absolute inset-0 z-10">
-            <div class="w-full h-full flex items-center justify-center p-4 bg-white/55 backdrop-blur-[3px]">
-            <div class="bg-white/95 border border-lokaleborder rounded-2xl p-5 shadow-xl max-w-sm w-full text-center space-y-3">
+            <div class="w-full h-full flex items-center justify-center p-4 bg-white/65 backdrop-blur-md">
+            <div class="bg-white/95 border border-lokaleborder rounded-2xl p-5 shadow-xl max-w-md w-full text-center space-y-3">
               <div class="w-11 h-11 mx-auto rounded-full bg-lokalesoft border border-lokaleborder text-lokale flex items-center justify-center">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
               </div>
               <div>
-                <h4 class="font-display font-extrabold text-sm text-ink">Detail Lengkap Pemandu Terkunci</h4>
-                <p class="text-[11px] text-muted mt-1 leading-relaxed">Masuk atau daftar akun SumutGO untuk melihat kontak WhatsApp, alamat basecamp, mitra hotel &amp; armada, serta ulasan tamu.</p>
+                <h4 class="font-display font-extrabold text-sm text-ink">Kontak &amp; Detail Lengkap Pemandu Terkunci</h4>
+                <p class="text-[11px] text-muted mt-1 leading-relaxed">Masuk atau daftar akun SumutGO untuk membuka nomor WhatsApp, alamat basecamp, rekomendasi mitra, ulasan tamu, serta melakukan booking.</p>
               </div>
-              <div class="flex items-center justify-center gap-2 pt-1">
-                <button id="btnModalGateLogin" type="button" class="px-5 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-bold transition shadow-sm">Masuk</button>
-                <button id="btnModalGateRegister" type="button" class="px-5 py-2 rounded-full bg-lokalesoft hover:bg-lokale/15 text-lokale border border-lokaleborder text-xs font-bold transition">Daftar Gratis</button>
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                <button id="btnModalGateLogin" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-bold transition shadow-md shadow-lokale/20">Masuk untuk Melihat Kontak &amp; Booking</button>
+                <button id="btnModalGateRegister" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-full bg-lokalesoft hover:bg-lokale/15 text-lokale border border-lokaleborder text-xs font-bold transition">Daftar Gratis</button>
               </div>
             </div>
             </div>
@@ -1107,18 +1216,6 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             <div id="loginFeedback" class="hidden"></div>
             <button id="btnLoginSubmit" type="submit" class="w-full py-2.5 rounded-full bg-lokale hover:bg-lokaledark text-white font-bold text-xs shadow-md shadow-lokale/20 transition">Masuk Sekarang</button>
           </form>
-
-          <div class="bg-sand/70 border border-lokaleborder rounded-2xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-lokale">Isi Cepat Akun Uji (Email &amp; Password)</span>
-              <span class="text-[10px] text-muted">Role diambil dari DB</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-              <button type="button" data-demo-account="wisatawan" title="Isi kredensial budi@wisatawan.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">budi@wisatawan.id</button>
-              <button type="button" data-demo-account="guide" title="Isi kredensial horas@guide.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">horas@guide.id</button>
-              <button type="button" data-demo-account="admin" title="Isi kredensial admin@sumutgo.id" class="px-2 py-1.5 rounded-xl bg-white hover:bg-lokalesoft border border-lokaleborder text-[10px] font-mono font-semibold text-ink truncate transition">admin@sumutgo.id</button>
-            </div>
-          </div>
         </div>
 
         <!-- PANEL REGISTER -->
@@ -1170,7 +1267,7 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
             <h3 class="text-lg font-display font-extrabold text-ink">Konfirmasi Pendaftar, Kontak &amp; Booking</h3>
           </div>
           <div class="flex items-center gap-2">
-            <a href="<?= site_url('admin') ?>" class="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin &rarr;</a>
+            <a href="<?= esc($adminUrl) ?>" class="px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition">Portal Admin &rarr;</a>
             <button id="btnRefreshAdminConfirm" type="button" class="px-3 py-1.5 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-xs font-semibold transition">Muat Ulang</button>
             <button id="btnCloseAdminConfirmModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale text-lg transition">&times;</button>
           </div>
@@ -1276,5 +1373,43 @@ $defaultBookDate = date('Y-m-d', strtotime('+1 day'));
   <script src="<?= esc($scriptDir . '/assets/js/api.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/api.js') ?>"></script>
   <script src="<?= esc($scriptDir . '/assets/js/auth.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/auth.js') ?>"></script>
   <script src="<?= esc($scriptDir . '/assets/js/app.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/app.js') ?>"></script>
+  <script>
+    (function () {
+      const wrapper = document.getElementById('navActionMenuWrapper');
+      const btn = document.getElementById('btnNavActionMenu');
+      const dropdown = document.getElementById('navActionDropdown');
+      const chevron = document.getElementById('navActionMenuChevron');
+      if (!wrapper || !btn || !dropdown) return;
+
+      const setOpen = (open) => {
+        dropdown.classList.toggle('hidden', !open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (chevron) chevron.classList.toggle('rotate-180', open);
+      };
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(dropdown.classList.contains('hidden'));
+      });
+
+      dropdown.addEventListener('click', (e) => {
+        if (e.target.closest('button, a')) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!wrapper.contains(e.target)) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

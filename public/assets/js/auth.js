@@ -49,8 +49,47 @@
     return /^[1-9][0-9]{8,14}$/.test(String(normalized || ''));
   }
 
+  function parseJwtPayload(token) {
+    if (!token || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const jsonStr = decodeURIComponent(
+        atob(padded)
+          .split('')
+          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      const parsed = JSON.parse(jsonStr);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function isJwtExpired(token) {
+    const payload = parseJwtPayload(token);
+    if (!payload || typeof payload.exp !== 'number') {
+      return true;
+    }
+    return (payload.exp * 1000) <= Date.now();
+  }
+
   function isAuthenticated() {
-    return Boolean(state.user && global.SumutGoApi.getToken());
+    const token = global.SumutGoApi.getToken();
+    if (!state.user || !token) {
+      return false;
+    }
+    if (isJwtExpired(token)) {
+      global.SumutGoApi.clearSessionStorage();
+      state.user = null;
+      syncBodyAuthClasses();
+      updateNavbarAuth();
+      return false;
+    }
+    return true;
   }
 
   function getUser() {
@@ -143,6 +182,7 @@
     const myBookingsText = document.getElementById('btnOpenMyBookingsText');
     const adminConfirmBtn = document.getElementById('btnOpenAdminConfirm');
     const adminQuickLink = document.getElementById('navAdminQuickLink');
+    const footerAdminLink = document.getElementById('footerAdminLink');
 
     const authed = isAuthenticated();
     if (guestBox) guestBox.classList.toggle('hidden', authed);
@@ -178,9 +218,13 @@
       if (adminQuickLink) {
         adminQuickLink.classList.toggle('hidden', !isAdmin);
       }
+      if (footerAdminLink) {
+        footerAdminLink.classList.toggle('hidden', !isAdmin);
+      }
     } else {
       if (adminConfirmBtn) adminConfirmBtn.classList.add('hidden');
       if (adminQuickLink) adminQuickLink.classList.add('hidden');
+      if (footerAdminLink) footerAdminLink.classList.add('hidden');
     }
   }
 
@@ -490,7 +534,7 @@
     const cachedToken = global.SumutGoApi.getToken();
     const cachedUser = global.SumutGoApi.getStoredUser();
 
-    if (cachedToken && cachedUser) {
+    if (cachedToken && cachedUser && !isJwtExpired(cachedToken)) {
       state.user = cachedUser;
     } else {
       global.SumutGoApi.clearSessionStorage();
@@ -501,7 +545,7 @@
     syncBodyAuthClasses();
     updateNavbarAuth();
 
-    if (cachedToken) {
+    if (state.user && cachedToken) {
       try {
         const meResp = await global.SumutGoApi.auth.me();
         if (meResp?.data) {

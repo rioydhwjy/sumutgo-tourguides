@@ -12,6 +12,11 @@ $totalGuides = count($guides);
 $availableGuides = (int) ($stats['available_guides'] ?? count(array_filter($guides, static fn ($g) => ($g['status'] ?? '') === 'Tersedia')));
 $bookedGuides = (int) ($stats['booked_guides'] ?? count(array_filter($guides, static fn ($g) => ($g['status'] ?? '') === 'Booked')));
 $onDutyGuides = (int) ($stats['on_duty_guides'] ?? count(array_filter($guides, static fn ($g) => ($g['status'] ?? '') === 'Sedang Bertugas')));
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+if ($scriptDir === '/') {
+    $scriptDir = '';
+}
+$homeUrl = $scriptDir !== '' ? $scriptDir . '/' : '/';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -51,7 +56,7 @@ $onDutyGuides = (int) ($stats['on_duty_guides'] ?? count(array_filter($guides, s
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[4.5rem] py-3 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <a href="<?= site_url('/') ?>" class="flex items-center gap-2.5">
+        <a href="<?= esc($homeUrl) ?>" class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-full bg-lokale text-white flex items-center justify-center shadow-sm">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.373-6-10a6 6 0 1112 0c0 4.627-6 10-6 10z"/>
@@ -66,7 +71,7 @@ $onDutyGuides = (int) ($stats['on_duty_guides'] ?? count(array_filter($guides, s
         <span class="hidden sm:inline-flex px-2.5 py-1 rounded-full bg-lokalesoft border border-lokaleborder text-lokale font-mono text-[10px] font-semibold">CodeIgniter 4 + PostgreSQL 3NF</span>
       </div>
 
-      <a href="<?= site_url('/') ?>" class="px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-semibold transition shadow-sm">
+      <a href="<?= esc($homeUrl) ?>" class="px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white text-xs font-semibold transition shadow-sm">
         &larr; Kembali ke Halaman Pengunjung
       </a>
     </div>
@@ -192,8 +197,8 @@ $onDutyGuides = (int) ($stats['on_duty_guides'] ?? count(array_filter($guides, s
           'siteUrl'      => $scriptDir !== '' ? $scriptDir : '/',
       ],
       'guides'      => $guides,
-      'apiBaseUrl'  => rtrim(site_url('api/tour-guides'), '/'),
-      'apiV1Guides' => rtrim(site_url('api/v1/guides'), '/'),
+      'apiBaseUrl'  => $scriptDir . '/index.php/api/tour-guides',
+      'apiV1Guides' => $scriptDir . '/index.php/api/v1/guides',
   ];
 ?>
   <script id="sumutgo-admin-data" type="application/json"><?= json_encode($adminBootstrapPayload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?></script>
