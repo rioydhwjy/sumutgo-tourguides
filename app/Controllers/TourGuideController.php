@@ -9,6 +9,26 @@ class TourGuideController extends BaseController
 {
     public function index(): string
     {
+        return $this->renderFrontendPage('directory', 'SumutGO | Pemandu Wisata Resmi Medan & Sumatera Utara');
+    }
+
+    public function map(): string
+    {
+        return $this->renderFrontendPage('map', 'SumutGO | Peta Basecamp Pemandu Wisata');
+    }
+
+    public function planner(): string
+    {
+        return $this->renderFrontendPage('planner', 'SumutGO | Kalkulator Trip & Estimasi Rute');
+    }
+
+    public function ecosystem(): string
+    {
+        return $this->renderFrontendPage('ecosystem', 'SumutGO | Destinasi Wisata & Mitra Perjalanan');
+    }
+
+    private function renderFrontendPage(string $activePage, string $title): string
+    {
         $model = new TourGuideModel();
         $masterModel = new MasterDataModel();
 
@@ -23,7 +43,8 @@ class TourGuideController extends BaseController
         $masterAll = cache()->remember('sumutgo_master_all', 300, static fn (): array => $masterModel->getAllMaster());
 
         return view('tour_guides/index', [
-            'title'           => 'SumutGO | Pemandu Wisata Resmi Medan & Sumatera Utara',
+            'title'           => $title,
+            'activePage'      => $activePage,
             'guides'          => $guides,
             'stats'           => $stats,
             'specializations' => $masterAll['specializations'] ?? [],

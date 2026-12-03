@@ -24,8 +24,10 @@ Dokumentasi resmi dan menyeluruh untuk **SumutGO Tour Guides API** berbasis **Co
 10. [Endpoint API v1 — Reviews (`/api/v1/reviews`)](#10-endpoint-api-v1--reviews-apiv1reviews)
 11. [Endpoint API v1 — Analytics & Audit Logs](#11-endpoint-api-v1--analytics--audit-logs)
 12. [Endpoint API v1 — Transport Proxy (`/api/v1/transport`)](#12-endpoint-api-v1--transport-proxy-apiv1transport)
-13. [Endpoint Legacy API (`/api/tour-guides`)](#13-endpoint-legacy-api-apitour-guides)
-14. [Verifikasi & Pengujian API via CLI](#14-verifikasi--pengujian-api-via-cli)
+13. [Endpoint API v1 — Hotel Proxy (`/api/v1/hotel`)](#13-endpoint-api-v1--hotel-proxy-apiv1hotel)
+14. [Endpoint API v1 — Kuliner Proxy (`/api/v1/kuliner`)](#14-endpoint-api-v1--kuliner-proxy-apiv1kuliner)
+15. [Endpoint Legacy API (`/api/tour-guides`)](#15-endpoint-legacy-api-apitour-guides)
+16. [Verifikasi & Pengujian API via CLI](#16-verifikasi--pengujian-api-via-cli)
 
 ---
 
@@ -82,6 +84,7 @@ Seluruh endpoint `/api/v1/...` menggunakan amplop JSON seragam dari `App\Traits\
 ## 2. Autentikasi, RBAC, & Keamanan
 
 ### Mekanisme JWT (`JwtService`)
+- **Seluruh endpoint API (baik `/api/v1/...` maupun `/api/...`) wajib login JWT (`jwt`)**, kecuali `POST /api/v1/auth/register` dan `POST /api/v1/auth/login`.
 - Algoritma: **HS256** (`JWT_SECRET` dari `.env`, default TTL `86400` detik / 24 jam via `JWT_TTL`).
 - Header wajib untuk endpoint terproteksi:
   ```http
@@ -267,12 +270,12 @@ Mengelola 6 tabel referensi master data. Nilai `{resource}` yang valid:
 
 ### 5.1. Ambil Seluruh Master Data Sekaligus
 - **Endpoint**: `GET /api/v1/master/all`
-- **Autentikasi**: Publik
+- **Autentikasi**: Wajib JWT (`jwt`)
 - **Respons Sukses (`200 OK`)**: Object berisi 6 key (`specializations`, `languages`, `destinations`, `culinaries`, `hotels`, `transports`).
 
 ### 5.2. Daftar & Detail Master Data per Resource
-- **List**: `GET /api/v1/master/{resource}` (Publik)
-- **Detail**: `GET /api/v1/master/{resource}/{id}` (Publik, `{id}` numerik)
+- **List**: `GET /api/v1/master/{resource}` (Wajib JWT `jwt`)
+- **Detail**: `GET /api/v1/master/{resource}/{id}` (Wajib JWT `jwt`, `{id}` numerik)
 
 ### 5.3. Tambah, Ubah, & Hapus Master Data (Admin Only)
 - **Create**: `POST /api/v1/master/{resource}` — Filter: `jwt`, `role:admin` (`201 Created`)
@@ -308,7 +311,7 @@ curl -X POST http://localhost:8080/api/v1/master/destinations \
 
 ### 6.1. Katalog & Filter Pemandu Wisata
 - **Endpoint**: `GET /api/v1/guides`
-- **Autentikasi**: Publik
+- **Autentikasi**: Wajib JWT (`jwt`)
 
 **Query Parameters**:
 | Parameter | Tipe | Default | Keterangan |
@@ -332,7 +335,7 @@ Mengembalikan array object pemandu dari view `vw_guides_detail` beserta `meta` p
 
 ### 6.2. Detail Pemandu Wisata
 - **Endpoint**: `GET /api/v1/guides/{id_or_code}`
-- **Autentikasi**: Publik
+- **Autentikasi**: Wajib JWT (`jwt`)
 - **Path Parameter**: `{id_or_code}` bisa berupa integer `guide_id` (mis. `1`) atau string `guide_code` (mis. `TG-001`).
 - **Respons Sukses (`200 OK`)**: Sama seperti item pada katalog, ditambah array `recent_reviews` (maksimal 5 ulasan terbaru).
 
@@ -544,7 +547,7 @@ Fitur komunikasi/inquiry antara pemesan (`wisatawan`), pemandu (`guide`), dan `a
 
 ### 10.1. Daftar Ulasan Pemandu
 - **Endpoint**: `GET /api/v1/reviews`
-- **Autentikasi**: Publik
+- **Autentikasi**: Wajib JWT (`jwt`)
 - **Query Parameters**: `page` (default `1`), `per_page` (default `15`, max `100`), `guide_id` (filter per pemandu), `booking_id` (filter per booking).
 
 ### 10.2. Kirim Ulasan Baru
@@ -568,7 +571,7 @@ Fitur komunikasi/inquiry antara pemesan (`wisatawan`), pemandu (`guide`), dan `a
 
 ### 11.1. Statistik Ringkasan Platform
 - **Endpoint**: `GET /api/v1/stats`
-- **Autentikasi**: Publik
+- **Autentikasi**: Wajib JWT (`jwt`)
 - **Respons Sukses (`200 OK`)**:
 ```json
 {
@@ -602,20 +605,20 @@ Fitur komunikasi/inquiry antara pemesan (`wisatawan`), pemandu (`guide`), dan `a
 Server-side proxy ke layanan eksternal **Transport Application API** (`TRANSPORT_API_BASE_URL`, default `https://transport-aplication.wrldapp.xyz`). Header `X-API-KEY` (`TRANSPORT_API_PUBLIC_KEY` dan `TRANSPORT_API_SECRET_KEY`) disimpan aman di server dan tidak pernah diekspos ke client.
 
 ### 12.1. Cek Status Kesiapan Integrasi
-- **Endpoint**: `GET /api/v1/transport/status` (Publik)
+- **Endpoint**: `GET /api/v1/transport/status` (Wajib JWT `jwt`)
 - **Respons**: `{ "configured": true, "admin_configured": true, "base_url": "https://..." }`
 
 ### 12.2. Daftar Moda Transportasi
-- **Endpoint**: `GET /api/v1/transport/transports` (Publik, Rate Limit: `90/60s`)
+- **Endpoint**: `GET /api/v1/transport/transports` (Wajib JWT `jwt`, Rate Limit: `90/60s`)
 
 ### 12.3. Pencarian Simpul Lokasi Transportasi
-- **Endpoint**: `GET /api/v1/transport/lokasi` (Publik, Rate Limit: `90/60s`)
+- **Endpoint**: `GET /api/v1/transport/lokasi` (Wajib JWT `jwt`, Rate Limit: `90/60s`)
 - **Query Parameters**:
   - `q` (opsional, maks 120 karakter): kata kunci nama lokasi.
   - `tipe` (opsional, maks 40 karakter alfanumerik/`_`/`-`): mis. `bandara`, `stasiun`, `terminal`, `halte`, `pelabuhan`, atau `ALL`.
 
 ### 12.4. Cek Tarif Antar Titik Simpul
-- **Endpoint**: `GET /api/v1/transport/tarif` (Publik, Rate Limit: `90/60s`)
+- **Endpoint**: `GET /api/v1/transport/tarif` (Wajib JWT `jwt`, Rate Limit: `90/60s`)
 - **Query Parameters**:
   - `id_asal` (angka) atau `asal` (teks) — **salah satu wajib**
   - `id_tujuan` (angka) atau `tujuan` (teks) — **salah satu wajib**
@@ -623,7 +626,7 @@ Server-side proxy ke layanan eksternal **Transport Application API** (`TRANSPORT
 
 ### 12.5. Rekomendasi Rute & Transportasi Wisata
 - **Endpoint**: `GET /api/v1/transport/rekomendasi-wisata` atau `POST /api/v1/transport/rekomendasi-wisata`
-- **Autentikasi**: Publik, Rate Limit: `60/60s`
+- **Autentikasi**: Wajib JWT (`jwt`), Rate Limit: `60/60s`
 
 **Parameter (Query pada `GET` atau JSON Body pada `POST`)**:
 | Parameter | Tipe | Wajib | Validasi / Default |
@@ -636,7 +639,7 @@ Server-side proxy ke layanan eksternal **Transport Application API** (`TRANSPORT
 | `trip_type` | string | Tidak | `roundtrip` (default) atau `oneway` |
 
 ### 12.6. Baca Referensi Master Transportasi Eksternal
-- **Endpoint**: `GET /api/v1/transport/master/{resource}` (Publik, Rate Limit: `60/60s`)
+- **Endpoint**: `GET /api/v1/transport/master/{resource}` (Wajib JWT `jwt`, Rate Limit: `60/60s`)
 - **Nilai `{resource}` valid**: `moda`, `lokasi`, `penyedia`, `jadwal`.
 
 ### 12.7. CRUD Master Transportasi Eksternal (Admin Only)
@@ -651,21 +654,48 @@ Membutuhkan JWT Role `admin` (`jwt`, `role:admin`) dan `TRANSPORT_API_SECRET_KEY
 
 ---
 
-## 13. Endpoint Legacy API (`/api/tour-guides`)
+## 13. Endpoint API v1 — Hotel Proxy (`/api/v1/hotel`)
+
+Server-side proxy ke layanan eksternal **Singgah Medan Hotel API** (`HOTEL_API_BASE_URL` dan `HOTEL_API_KEY` di `.env`). Seluruh endpoint membutuhkan JWT (`jwt`) dan dibatasi Rate Limit `90/60s`.
+
+| Method & Endpoint | Query Params | Keterangan |
+| :--- | :--- | :--- |
+| `GET /api/v1/hotel/hotels` | `page`, `limit`, `q`, `kecamatan`, `sarapan`, `rating_min` | Daftar hotel dari Singgah Medan API dengan pagination & filter. |
+| `GET /api/v1/hotel/hotels/{id}` | — | Detail 1 hotel berdasarkan ID. |
+| `GET /api/v1/hotel/kecamatan` | — | Daftar kecamatan & jumlah hotel. |
+| `GET /api/v1/hotel/reviews` | `hotel_id` (wajib, numerik) | Daftar ulasan hotel tertentu. |
+
+---
+
+## 14. Endpoint API v1 — Kuliner Proxy (`/api/v1/kuliner`)
+
+Server-side proxy ke layanan eksternal **Kuliner Khas Medan API** (`KULINER_API_BASE_URL` dan `KULINER_API_KEY` di `.env`). Seluruh endpoint membutuhkan JWT (`jwt`) dan dibatasi Rate Limit `90/60s`.
+
+| Method & Endpoint | Query Params | Keterangan |
+| :--- | :--- | :--- |
+| `GET /api/v1/kuliner/restoran` | `page`, `per_page`, `q`, `kategori` | Daftar restoran kuliner khas Medan dengan pagination & filter. |
+| `GET /api/v1/kuliner/restoran/{slug}` | — | Detail lengkap restoran & daftar menu berdasarkan `slug`. |
+| `GET /api/v1/kuliner/terdekat` | `lat`, `lng`, `radius`, `limit` | Mencari restoran kuliner terdekat dari koordinat GPS. |
+| `GET /api/v1/kuliner/kategori` | — | Daftar kategori kuliner beserta jumlah restoran. |
+| `GET /api/v1/kuliner/ulasan` | `restoran_id` (wajib, numerik) | Daftar ulasan pengunjung untuk restoran tertentu. |
+
+---
+
+## 15. Endpoint Legacy API (`/api/tour-guides`)
 
 Disediakan untuk kompatibilitas mundur (*backward compatibility*). Menggunakan format respons `CodeIgniter\RESTful\ResourceController` (`status` berupa angka HTTP, bukan `"success"`/`"error"`).
 
 | Method & Endpoint | Filter / Auth | Keterangan |
 | :--- | :--- | :--- |
-| `GET /api/tour-guides` | Publik | Daftar pemandu (maks 150). Mendukung query `search`/`q`, `status`, `max_price`/`max_rate`, `sort` (`price_asc`, `price_desc`, dll.). |
-| `GET /api/tour-guides/stats` | Publik | Statistik ringkasan pemandu. |
-| `GET /api/tour-guides/{guide_id}` | Publik | Detail pemandu berdasarkan `guide_id` atau `guide_code` (`TG-001`). |
+| `GET /api/tour-guides` | `jwt` | Daftar pemandu (maks 150). Mendukung query `search`/`q`, `status`, `max_price`/`max_rate`, `sort` (`price_asc`, `price_desc`, dll.). |
+| `GET /api/tour-guides/stats` | `jwt` | Statistik ringkasan pemandu. |
+| `GET /api/tour-guides/{guide_id}` | `jwt` | Detail pemandu berdasarkan `guide_id` atau `guide_code` (`TG-001`). |
 | `POST /api/tour-guides/{guide_id}/book` | `jwt`, `role:wisatawan,admin` | Mengubah status pemandu menjadi `Booked` dan mengembalikan estimasi biaya (`traveler_name`, `tour_date`, `duration_days`). |
 | `PUT /api/tour-guides/{guide_id}/status` | `jwt`, `role:admin` | Mengubah `availability_status` / `status_ketersediaan` (`Tersedia`, `Sedang Bertugas`, `Booked`). |
 
 ---
 
-## 14. Verifikasi & Pengujian API via CLI
+## 16. Verifikasi & Pengujian API via CLI
 
 Project ini menyediakan command `spark` bawaan untuk memverifikasi integrasi database dan seluruh skenario API v1:
 

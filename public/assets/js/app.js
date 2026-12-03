@@ -100,14 +100,17 @@
   }
 
   const state = {
-    activeTab: 'directory',
+    activeTab: cfg.activePage || 'directory',
     viewMode: 'cards',
+    directoryPage: 1,
+    directoryPageSize: 6,
+    matchedWisata: null,
     search: '',
     spec: 'ALL',
     status: 'ALL',
     lang: 'ALL',
     district: 'ALL',
-    sort: 'id_asc',
+    sort: 'random',
     maxPrice: DEFAULT_MAX_PRICE,
     onlyFavorites: false,
     favorites: new Set(['TG-001', 'TG-013']),
@@ -174,6 +177,38 @@
       search: '',
       kategori: '',
       kota: '',
+      favoritItems: [],
+    },
+    hotel: {
+      items: [],
+      totalData: 0,
+      page: 1,
+      totalPages: 1,
+      limit: 12,
+      loaded: false,
+      loading: false,
+      error: null,
+      kecamatanList: [],
+      kecamatanLoaded: false,
+      search: '',
+      kecamatan: '',
+      sarapan: '',
+      ratingMin: '',
+    },
+    kuliner: {
+      baseUrl: 'https://irk-charting-shrank.ngrok-free.dev',
+      items: [],
+      totalData: 0,
+      page: 1,
+      totalPages: 1,
+      limit: 12,
+      loaded: false,
+      loading: false,
+      error: null,
+      categories: [],
+      categoriesLoaded: false,
+      search: '',
+      kategori: '',
     },
   };
 
@@ -321,32 +356,54 @@
     btnTable.className = state.viewMode === 'table' ? activeCls : inactiveCls;
   }
 
+  let guideRandomRank = new Map();
+
+  function reshuffleGuideOrder() {
+    const ids = TOUR_GUIDES.map((g) => g.id);
+    for (let i = ids.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    guideRandomRank = new Map(ids.map((id, idx) => [id, idx]));
+  }
+
   function getFilteredGuides() {
     const q = state.search.trim().toLowerCase();
+    const isMatchedSearch = Boolean(
+      state.matchedWisata &&
+      state.matchedWisata.ids &&
+      q === String(state.matchedWisata.name || '').trim().toLowerCase()
+    );
+    if (state.sort === 'random' && guideRandomRank.size !== TOUR_GUIDES.length) {
+      reshuffleGuideOrder();
+    }
     return TOUR_GUIDES.filter((g) => {
       const langs = getLangNames(g);
+      if (state.matchedWisata && state.matchedWisata.ids && !state.matchedWisata.ids.has(g.id)) return false;
       if (state.onlyFavorites && !state.favorites.has(g.id)) return false;
       if (state.spec !== 'ALL' && g.specialization !== state.spec) return false;
       if (state.status !== 'ALL' && g.status !== state.status) return false;
       if (state.lang !== 'ALL' && !langs.includes(state.lang)) return false;
       if (state.district !== 'ALL' && g.district !== state.district) return false;
       if (g.price > state.maxPrice) return false;
-      if (q && ![
+      if (q && !isMatchedSearch && ![
         g.id, g.name, g.agency, g.district, g.address, g.specialization,
         g.destId, g.destName, g.culinaryId, g.culinaryName,
         g.hotelId, g.hotelName, g.transportId, g.transportName, langs.join(' '),
       ].join(' ').toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => (
-      state.sort === 'rating_desc'
-        ? b.rating - a.rating
-        : state.sort === 'reviews_desc'
-          ? b.reviews - a.reviews
-          : state.sort === 'price_asc'
-            ? a.price - b.price
-            : state.sort === 'price_desc'
-              ? b.price - a.price
-              : a.id.localeCompare(b.id)
+      state.sort === 'random'
+        ? (guideRandomRank.get(a.id) ?? 0) - (guideRandomRank.get(b.id) ?? 0)
+        : state.sort === 'rating_desc'
+          ? b.rating - a.rating
+          : state.sort === 'reviews_desc'
+            ? b.reviews - a.reviews
+            : state.sort === 'price_asc'
+              ? a.price - b.price
+              : state.sort === 'price_desc'
+                ? b.price - a.price
+                : a.id.localeCompare(b.id)
     ));
   }
 
@@ -377,16 +434,37 @@
     if (!list.length) {
       grid.classList.add('hidden');
       wrap.classList.add('hidden');
+      document.getElementById('directoryPagination')?.classList.add('hidden');
       empty.classList.remove('hidden');
       return;
     }
 
     empty.classList.add('hidden');
 
+    const pageSize = Math.max(1, Number(state.directoryPageSize || 6));
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (state.directoryPage > totalPages) state.directoryPage = totalPages;
+    if (state.directoryPage < 1) state.directoryPage = 1;
+    const startIdx = (state.directoryPage - 1) * pageSize;
+    const pagedList = list.slice(startIdx, startIdx + pageSize);
+
+    const pagEl = document.getElementById('directoryPagination');
+    const pageInfoEl = document.getElementById('directoryPageInfo');
+    const prevBtn = document.getElementById('btnDirectoryPrev');
+    const nextBtn = document.getElementById('btnDirectoryNext');
+    if (pagEl) {
+      pagEl.classList.toggle('hidden', list.length <= pageSize);
+      if (pageInfoEl) {
+        pageInfoEl.textContent = `Halaman ${state.directoryPage} dari ${totalPages} (${list.length} pemandu)`;
+      }
+      if (prevBtn) prevBtn.disabled = state.directoryPage <= 1;
+      if (nextBtn) nextBtn.disabled = state.directoryPage >= totalPages;
+    }
+
     if (state.viewMode === 'cards') {
       grid.classList.remove('hidden');
       wrap.classList.add('hidden');
-      grid.innerHTML = list.map((g) => {
+      grid.innerHTML = pagedList.map((g) => {
         const langs = getLangNames(g).join(', ');
         const distLabel = formatDistrict(g.district);
         const dutyMeta = getGuideDutyMeta(g);
@@ -437,7 +515,7 @@
     } else {
       grid.classList.add('hidden');
       wrap.classList.remove('hidden');
-      tbody.innerHTML = list.map((g) => {
+      tbody.innerHTML = pagedList.map((g) => {
         const langs = getLangNames(g).join(', ');
         const dutyMeta = getGuideDutyMeta(g);
         return `<tr class="hover:bg-lokalesoft/40">
@@ -529,12 +607,16 @@
   }
 
   function resetAllFilters() {
+    state.directoryPage = 1;
+    state.matchedWisata = null;
+    document.getElementById('favoritMatchBanner')?.classList.add('hidden');
     state.search = '';
     state.spec = 'ALL';
     state.status = 'ALL';
     state.lang = 'ALL';
     state.district = 'ALL';
-    state.sort = 'id_asc';
+    state.sort = 'random';
+    reshuffleGuideOrder();
     state.maxPrice = DEFAULT_MAX_PRICE;
     state.onlyFavorites = false;
 
@@ -544,7 +626,7 @@
       filterStatus: 'ALL',
       filterLang: 'ALL',
       filterDistrict: 'ALL',
-      filterSort: 'id_asc',
+      filterSort: 'random',
       filterMaxPrice: String(DEFAULT_MAX_PRICE),
     };
     Object.entries(mapSet).forEach(([id, val]) => {
@@ -1130,6 +1212,11 @@
   async function ensureTransportCatalogLoaded(force = false) {
     if (!force && (state.transport.loaded || state.transport.loading)) return;
     if (!global.SumutGoApi?.transport) return;
+    if (!isLoggedIn()) {
+      state.transport.error = 'Silakan login terlebih dahulu untuk mengakses layanan Transport API.';
+      renderTransportModesHeader();
+      return;
+    }
 
     state.transport.loading = true;
     renderTransportModesHeader();
@@ -1181,6 +1268,10 @@
   async function ensureTransportProvidersLoaded(force = false) {
     if (!force && (state.transport.providersLoaded || state.transport.providersLoading)) return;
     if (!global.SumutGoApi?.transport) return;
+    if (!isLoggedIn()) {
+      state.transport.providersError = 'Silakan login terlebih dahulu untuk mengakses daftar penyedia transportasi.';
+      return;
+    }
 
     state.transport.providersLoading = true;
     state.transport.providersError = null;
@@ -1592,6 +1683,20 @@
           : `Wisata (${total})`;
         return;
       }
+      if (tab === 'culinaries') {
+        const total = state.kuliner.totalData || (state.kuliner.items || []).length;
+        btn.textContent = state.kuliner.loading
+          ? 'Kuliner (...)'
+          : `Kuliner (${total})`;
+        return;
+      }
+      if (tab === 'hotels') {
+        const total = state.hotel.totalData || (state.hotel.items || []).length;
+        btn.textContent = state.hotel.loading
+          ? 'Hotel (...)'
+          : `Hotel (${total})`;
+        return;
+      }
       if (tab === 'transports') {
         const count = (state.transport.providers || []).length;
         btn.textContent = state.transport.providersLoading
@@ -1714,6 +1819,10 @@
       const tiket = String(w?.label_harga_tiket || '').trim();
       const rating = Number(w?.rata_rating || 0);
       const foto = String(w?.foto_url || w?.foto_utama || '').trim();
+      const matchCount = countStrongMatchedGuides(w);
+      const matchBadge = matchCount > 0
+        ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">${matchCount} Pemandu Cocok</span>`
+        : `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Pemandu Terdekat</span>`;
 
       return `<div class="bg-lokalesoft/40 border border-lokaleborder rounded-2xl overflow-hidden text-xs flex flex-col justify-between">
         <div>
@@ -1725,10 +1834,11 @@
             </div>
             <div class="font-bold text-ink mt-2 line-clamp-2">${escapeHtml(nama)}</div>
             <div class="text-[11px] text-muted mt-0.5">${escapeHtml(kota)}</div>
+            <div class="mt-2">${matchBadge}</div>
           </div>
         </div>
         <div class="px-3.5 pb-3.5">
-          <button type="button" data-eco-wisata-slug="${escapeHtml(slug)}" class="w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Detail Wisata</button>
+          <button type="button" data-eco-wisata-slug="${escapeHtml(slug)}" class="w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Detail &amp; Pemandu</button>
         </div>
       </div>`;
     }).join('');
@@ -1743,6 +1853,202 @@
     }
   }
 
+  const WISATA_STOP_WORDS = new Set([
+    'wisata', 'taman', 'pantai', 'danau', 'gunung', 'bukit', 'desa', 'air', 'terjun',
+    'kabupaten', 'kota', 'sumatera', 'utara', 'pulau', 'kawasan', 'objek', 'geosite',
+    'pemandian', 'alam', 'budaya', 'sejarah', 'religi', 'buatan', 'edukasi', 'bahari',
+  ]);
+
+  function extractWisataKeywords(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 4 && !WISATA_STOP_WORDS.has(t));
+  }
+
+  function scoreGuideForWisata(g, wisataItem) {
+    let score = 0;
+    const reasons = [];
+
+    const wName = String(wisataItem?.nama || '').toLowerCase();
+    const wKota = String(wisataItem?.nama_kabupaten_kota || wisataItem?.kota || '')
+      .replace(/^(kabupaten|kota)\s+/i, '')
+      .trim()
+      .toLowerCase();
+    const wKat = String(wisataItem?.kategori || '').toLowerCase();
+    const wSub = String(wisataItem?.sub_kategori || '').toLowerCase();
+
+    const gDest = String(g?.destName || '').toLowerCase();
+    const gSpec = String(g?.specialization || '').toLowerCase();
+    const gDist = String(g?.district || '').toLowerCase();
+    const gAddr = String(g?.address || '').toLowerCase();
+    const gBio = String(g?.bio || '').toLowerCase();
+
+    // 1. Kecocokan nama destinasi langsung atau kata kunci utama
+    const wTokens = extractWisataKeywords(wName);
+    const gDestTokens = extractWisataKeywords(gDest);
+    const nameOverlap = wTokens.some((t) => gDest.includes(t) || gBio.includes(t))
+      || gDestTokens.some((t) => wName.includes(t));
+    if (nameOverlap || (wName && gDest && (gDest.includes(wName) || wName.includes(gDest)))) {
+      score += 100;
+      reasons.push('Cocok Destinasi');
+    }
+
+    // 2. Kecocokan wilayah / kabupaten-kota
+    if (wKota && (gDist.includes(wKota) || gAddr.includes(wKota) || gDest.includes(wKota) || gBio.includes(wKota))) {
+      score += 40;
+      reasons.push(`Wilayah ${wKota.charAt(0).toUpperCase() + wKota.slice(1)}`);
+    }
+
+    // 3. Kecocokan kategori wisata dengan spesialisasi pemandu
+    const katMap = [
+      { match: ['alam', 'gunung', 'air terjun', 'hutan', 'danau', 'konservasi'], spec: ['alam', 'ekowisata', 'gunung', 'petualangan', 'trekking', 'danau'] },
+      { match: ['budaya', 'sejarah', 'candi', 'istana', 'museum'], spec: ['budaya', 'sejarah', 'heritage', 'adat', 'arsitektur'] },
+      { match: ['religi', 'masjid', 'gereja', 'vihara', 'pagoda', 'kuil'], spec: ['religi', 'budaya', 'sejarah', 'heritage', 'kota'] },
+      { match: ['bahari', 'pantai', 'pulau'], spec: ['bahari', 'pantai', 'alam', 'danau', 'air'] },
+      { match: ['buatan', 'edukasi', 'taman', 'kota', 'agrowisata'], spec: ['kota', 'kuliner', 'keluarga', 'edukasi', 'heritage'] },
+      { match: ['desa'], spec: ['desa', 'budaya', 'ekowisata', 'adat', 'alam'] },
+    ];
+    const combinedKat = `${wKat} ${wSub}`;
+    const specMatched = katMap.some((rule) =>
+      rule.match.some((m) => combinedKat.includes(m)) &&
+      rule.spec.some((s) => gSpec.includes(s))
+    );
+    if (specMatched) {
+      score += 25;
+      reasons.push('Spesialisasi Sesuai');
+    }
+
+    // 4. Jarak spasial dari basecamp pemandu ke titik wisata
+    const wLat = Number(wisataItem?.latitude);
+    const wLng = Number(wisataItem?.longitude);
+    const gLat = Number(g?.lat);
+    const gLng = Number(g?.lng);
+    let distKm = null;
+    if (Number.isFinite(wLat) && Number.isFinite(wLng) && Number.isFinite(gLat) && Number.isFinite(gLng)) {
+      distKm = haversineKm(wLat, wLng, gLat, gLng);
+      score += Math.max(0, 20 - distKm / 15);
+    }
+
+    if (g?.status === 'Tersedia') {
+      score += 10;
+    }
+
+    return { guide: g, score, reasons, distKm };
+  }
+
+  function matchGuidesForWisata(wisataItem, limit = 6) {
+    if (!Array.isArray(TOUR_GUIDES) || !TOUR_GUIDES.length) return [];
+    return TOUR_GUIDES
+      .map((g) => scoreGuideForWisata(g, wisataItem))
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        const aAvail = a.guide.status === 'Tersedia' ? 1 : 0;
+        const bAvail = b.guide.status === 'Tersedia' ? 1 : 0;
+        if (bAvail !== aAvail) return bAvail - aAvail;
+        return Number(b.guide.rating || 0) - Number(a.guide.rating || 0);
+      })
+      .slice(0, limit);
+  }
+
+  function countStrongMatchedGuides(wisataItem) {
+    if (!Array.isArray(TOUR_GUIDES) || !TOUR_GUIDES.length) return 0;
+    return TOUR_GUIDES.filter((g) => scoreGuideForWisata(g, wisataItem).reasons.length > 0).length;
+  }
+
+  async function ensureAllWisataLoaded() {
+    if (state.wisata.allLoaded || state.wisata.allLoading) return;
+    state.wisata.allLoading = true;
+    try {
+      const firstResp = await fetch(`${state.wisata.baseUrl}/destinasi?batas=50&halaman=1`);
+      if (!firstResp.ok) throw new Error(`HTTP ${firstResp.status}`);
+      const firstJson = await firstResp.json();
+      const all = Array.isArray(firstJson?.data) ? [...firstJson.data] : [];
+      const totalPages = Math.max(1, Number(firstJson?.paginasi?.total_halaman ?? 1));
+
+      if (totalPages > 1) {
+        const pagePromises = [];
+        for (let p = 2; p <= totalPages; p += 1) {
+          pagePromises.push(
+            fetch(`${state.wisata.baseUrl}/destinasi?batas=50&halaman=${p}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          );
+        }
+        const results = await Promise.all(pagePromises);
+        results.forEach((res) => {
+          if (Array.isArray(res?.data)) {
+            all.push(...res.data);
+          }
+        });
+      }
+
+      const seen = new Set();
+      state.wisata.allItems = all.filter((item) => {
+        const key = String(item?.id ?? item?.slug ?? '');
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      state.wisata.allLoaded = true;
+      if (document.getElementById('chkShowWisataNodes')?.checked) {
+        renderWisataNodesOnMap();
+      }
+    } catch (_) {
+      // Tetap gunakan data halaman yang sudah dimuat jika background sync gagal
+    } finally {
+      state.wisata.allLoading = false;
+    }
+  }
+
+  async function renderWisataNodesOnMap() {
+    if (!leafletMap || !wisataMarkersLayer) return;
+    wisataMarkersLayer.clearLayers();
+    const chk = document.getElementById('chkShowWisataNodes');
+    if (!chk || !chk.checked) return;
+
+    if (!state.wisata.allLoaded && !state.wisata.allLoading) {
+      await ensureAllWisataLoaded();
+    }
+
+    const list = (state.wisata.allItems && state.wisata.allItems.length)
+      ? state.wisata.allItems
+      : (state.wisata.items || []);
+
+    list.forEach((w) => {
+      const lat = Number(w?.latitude);
+      const lng = Number(w?.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const slug = String(w?.slug || w?.id || '').trim();
+      const nama = String(w?.nama || 'Destinasi Wisata').trim();
+      const kategori = String(w?.kategori || 'Wisata').trim();
+      const kota = String(w?.nama_kabupaten_kota || w?.kota || 'Sumatera Utara').trim();
+      const tiket = String(w?.label_harga_tiket || 'Info tiket belum tersedia').trim();
+      const matchCount = countStrongMatchedGuides(w);
+
+      const icon = L.divIcon({
+        className: 'wisata-pin-wrapper',
+        html: `<div style="width:24px;height:24px;border-radius:9999px;background:#059669;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;">★</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+
+      const popupHtml = `
+        <div style="min-width:210px;font-family:Inter,sans-serif;font-size:12px;">
+          <div style="font-size:10px;font-weight:700;color:#059669;text-transform:uppercase;">${escapeHtml(kategori)}</div>
+          <div style="font-weight:700;color:#0f172a;margin-top:2px;">${escapeHtml(nama)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(kota)} • ${escapeHtml(tiket)}</div>
+          <div style="font-size:11px;color:#0f766e;font-weight:600;margin-top:4px;">${matchCount > 0 ? `${matchCount} Pemandu SumutGO cocok` : 'Tersedia rekomendasi pemandu terdekat'}</div>
+          <button type="button" data-map-wisata-slug="${escapeHtml(slug)}" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:9999px;background:#059669;color:#fff;font-weight:600;font-size:11px;border:none;cursor:pointer;">Lihat Detail &amp; Pemandu</button>
+        </div>
+      `;
+
+      L.marker([lat, lng], { icon }).bindPopup(popupHtml, { maxWidth: 260 }).addTo(wisataMarkersLayer);
+    });
+  }
+
   async function openWisataDetailModal(slugOrId) {
     const modal = document.getElementById('wisataDetailModal');
     const badgeEl = document.getElementById('wdModalCategoryBadge');
@@ -1752,9 +2058,8 @@
     const extLinkEl = document.getElementById('wdModalExternalLink');
     if (!modal || !bodyEl) return;
 
-    const cached = (state.wisata.items || []).find(
-      (w) => String(w?.slug || w?.id || '') === String(slugOrId)
-    );
+    const cached = (state.wisata.allItems || []).find((w) => String(w?.slug || w?.id || '') === String(slugOrId))
+      || (state.wisata.items || []).find((w) => String(w?.slug || w?.id || '') === String(slugOrId));
 
     if (badgeEl) badgeEl.textContent = cached?.kategori || 'Wisata';
     if (titleEl) titleEl.textContent = cached?.nama || 'Detail Destinasi';
@@ -1762,7 +2067,7 @@
     if (extLinkEl) extLinkEl.href = cached?.url_detail || 'https://jejaksumut.vulnera.web.id/';
 
     modal.classList.remove('hidden');
-    bodyEl.innerHTML = '<div class="py-8 text-center text-muted bg-lokalesoft/30 rounded-2xl border border-lokaleborder">Memuat detail destinasi dari JejakSumut API...</div>';
+    bodyEl.innerHTML = '<div class="py-8 text-center text-muted bg-lokalesoft/30 rounded-2xl border border-lokaleborder">Memuat detail destinasi &amp; mencocokkan pemandu wisata...</div>';
 
     let item = cached;
     try {
@@ -1785,6 +2090,38 @@
 
     const foto = String(item.foto_url || item.foto_utama || '').trim();
     const fasilitas = Array.isArray(item.daftar_fasilitas) ? item.daftar_fasilitas : [];
+    const matchedGuides = matchGuidesForWisata(item, 6);
+
+    const guidesSectionHtml = matchedGuides.length
+      ? `<div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-display font-bold text-sm text-ink">Pemandu Wisata SumutGO yang Cocok (${matchedGuides.length})</h4>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Database Lokal</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${matchedGuides.map(({ guide: g, reasons, distKm }) => {
+              const isAvail = g.status === 'Tersedia';
+              const reasonText = reasons.length ? reasons.slice(0, 2).join(' • ') : 'Rekomendasi Terdekat';
+              const distText = Number.isFinite(distKm) ? `${distKm.toFixed(1)} km` : '';
+              return `<div class="p-3 rounded-2xl bg-lokalesoft/40 border border-lokaleborder flex flex-col justify-between gap-2">
+                <div>
+                  <div class="flex items-center justify-between gap-1.5">
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isAvail ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">${escapeHtml(g.status || 'Tersedia')}</span>
+                    <span class="text-[11px] font-semibold text-ink">★ ${Number(g.rating || 0).toFixed(1)}</span>
+                  </div>
+                  <div class="font-bold text-ink mt-1.5">${escapeHtml(g.name)}</div>
+                  <div class="text-[11px] text-muted truncate">${escapeHtml(g.specialization || '-')} • ${escapeHtml(g.agency || 'SumutGO')}</div>
+                  <div class="text-[10px] text-lokale font-semibold mt-1">${escapeHtml(reasonText)}${distText ? ` • ${distText}` : ''}</div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-lokaleborder/60">
+                  <span class="font-bold text-lokale text-xs">${formatIdr(g.price)}<span class="text-[10px] font-normal text-muted">/hari</span></span>
+                  <button type="button" data-wd-open-guide="${escapeHtml(g.id)}" class="px-3 py-1 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-[11px] transition">Detail &amp; Pesan</button>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`
+      : '';
 
     bodyEl.innerHTML = `
       ${foto ? `<div class="rounded-2xl overflow-hidden max-h-56 bg-slate-100"><img src="${escapeHtml(foto)}" alt="${escapeHtml(item.nama || '')}" class="w-full h-56 object-cover" onerror="this.parentElement.style.display='none'" /></div>` : ''}
@@ -1799,6 +2136,7 @@
       </div>
       ${item.deskripsi ? `<div class="p-3.5 rounded-2xl bg-white border border-slate-200 leading-relaxed text-ink">${escapeHtml(item.deskripsi)}</div>` : ''}
       ${fasilitas.length ? `<div class="space-y-1.5"><div class="font-semibold text-ink">Fasilitas:</div><div class="flex flex-wrap gap-1.5">${fasilitas.map((f) => `<span class="px-2.5 py-1 rounded-full bg-lokalesoft border border-lokaleborder text-[11px] text-lokale font-medium">${escapeHtml(f)}</span>`).join('')}</div></div>` : ''}
+      ${guidesSectionHtml}
     `;
   }
 
@@ -1988,6 +2326,568 @@
     `;
   }
 
+  async function ensureKulinerKategoriLoaded() {
+    if (state.kuliner.categoriesLoaded || !global.SumutGoApi?.kuliner || !isLoggedIn()) return;
+    try {
+      const res = await global.SumutGoApi.kuliner.kategori();
+      const list = Array.isArray(res?.data) ? res.data : [];
+      state.kuliner.categories = list;
+      const sel = document.getElementById('ecoKulinerKategori');
+      if (sel && list.length) {
+        sel.innerHTML = '<option value="">Semua Kategori Kuliner</option>' +
+          list.map((c) => {
+            const name = String(c?.nama || '').trim();
+            const count = Number(c?.jumlah ?? 0);
+            return `<option value="${escapeHtml(name)}">${escapeHtml(name)}${count > 0 ? ` (${count})` : ''}</option>`;
+          }).join('');
+      }
+      state.kuliner.categoriesLoaded = true;
+    } catch (_) {}
+  }
+
+  async function fetchKulinerList(page = 1) {
+    if (!global.SumutGoApi?.kuliner) return;
+    if (!isLoggedIn()) {
+      state.kuliner.error = 'Silakan login terlebih dahulu untuk mengakses daftar kuliner.';
+      if (state.activeTab === 'ecosystem' && state.ecoTab === 'culinaries') renderEco();
+      return;
+    }
+    state.kuliner.loading = true;
+    state.kuliner.error = null;
+    state.kuliner.page = page;
+    updateEcoTabCounts();
+    if (state.activeTab === 'ecosystem' && state.ecoTab === 'culinaries') {
+      renderEco();
+    }
+
+    try {
+      const params = {
+        page,
+        per_page: state.kuliner.limit,
+      };
+      if (state.kuliner.search) params.q = state.kuliner.search;
+      if (state.kuliner.kategori) params.kategori = state.kuliner.kategori;
+
+      const res = await global.SumutGoApi.kuliner.restoran(params);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      const meta = res?.meta || {};
+      if (meta.base_url) state.kuliner.baseUrl = String(meta.base_url);
+
+      state.kuliner.items = list;
+      state.kuliner.totalData = Number(meta.total ?? list.length);
+      state.kuliner.totalPages = Math.max(1, Number(meta.total_pages ?? 1));
+      state.kuliner.loaded = true;
+    } catch (err) {
+      state.kuliner.error = err?.message || 'Gagal memuat daftar kuliner dari Kuliner Khas Medan API.';
+    } finally {
+      state.kuliner.loading = false;
+      updateEcoTabCounts();
+      if (state.activeTab === 'ecosystem' && state.ecoTab === 'culinaries') {
+        renderEco();
+      }
+    }
+  }
+
+  function resolveKulinerPhotoUrl(rawFoto) {
+    const f = String(rawFoto || '').trim();
+    if (!f) return '';
+    if (f.startsWith('http://') || f.startsWith('https://')) return f;
+    return `${state.kuliner.baseUrl.replace(/\/$/, '')}/${f.replace(/^\//, '')}`;
+  }
+
+  function matchGuidesForKuliner(kItem, limit = 4) {
+    if (!Array.isArray(TOUR_GUIDES) || !TOUR_GUIDES.length) return [];
+    const kKec = String(kItem?.kecamatan || '').replace(/^Kec\.?\s+/i, '').trim().toLowerCase();
+    const kLat = Number(kItem?.lokasi?.lat ?? kItem?.latitude);
+    const kLng = Number(kItem?.lokasi?.lng ?? kItem?.longitude);
+
+    return TOUR_GUIDES
+      .map((g) => {
+        let score = 0;
+        const reasons = [];
+        const gDist = String(g?.district || '').replace(/^Kec\.?\s+/i, '').trim().toLowerCase();
+        const gAddr = String(g?.address || '').toLowerCase();
+        const gSpec = String(g?.specialization || '').toLowerCase();
+        if (kKec && (gDist.includes(kKec) || kKec.includes(gDist) || gAddr.includes(kKec))) {
+          score += 55;
+          reasons.push(`Kec. ${kItem.kecamatan}`);
+        }
+        if (gSpec.includes('kuliner') || gSpec.includes('kota') || gSpec.includes('street food')) {
+          score += 30;
+          reasons.push('Spesialis Kuliner');
+        }
+        let distKm = null;
+        if (Number.isFinite(kLat) && Number.isFinite(kLng) && Number.isFinite(Number(g?.lat)) && Number.isFinite(Number(g?.lng))) {
+          distKm = haversineKm(kLat, kLng, Number(g.lat), Number(g.lng));
+          score += Math.max(0, 25 - distKm * 2);
+        }
+        if (g?.status === 'Tersedia') score += 10;
+        return { guide: g, score, reasons, distKm };
+      })
+      .sort((a, b) => b.score - a.score || Number(b.guide.rating || 0) - Number(a.guide.rating || 0))
+      .slice(0, limit);
+  }
+
+  function renderEcoKulinerGrid(gridEl) {
+    if (!state.kuliner.loaded && !state.kuliner.loading && !state.kuliner.error) {
+      ensureKulinerKategoriLoaded();
+      fetchKulinerList(1);
+    }
+
+    const pagEl = document.getElementById('ecoKulinerPagination');
+    const pageInfoEl = document.getElementById('ecoKulinerPageInfo');
+    const prevBtn = document.getElementById('btnEcoKulinerPrev');
+    const nextBtn = document.getElementById('btnEcoKulinerNext');
+
+    if (state.kuliner.loading) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = '<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-muted bg-lokalesoft/30 border border-lokaleborder rounded-2xl">Memuat daftar kuliner dari Kuliner Khas Medan API...</div>';
+      return;
+    }
+
+    if (state.kuliner.error && !(state.kuliner.items || []).length) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = `<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-amber-800 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2.5">
+        <div>${escapeHtml(state.kuliner.error)}</div>
+        <button type="button" id="btnRetryEcoKuliner" class="px-4 py-1.5 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-[11px] transition">Coba Lagi</button>
+      </div>`;
+      return;
+    }
+
+    const items = state.kuliner.items || [];
+    if (!items.length) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = '<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-muted bg-lokalesoft/30 border border-lokaleborder rounded-2xl">Tidak ada restoran kuliner yang cocok dengan filter pencarian.</div>';
+      return;
+    }
+
+    gridEl.innerHTML = items.map((k) => {
+      const slug = String(k?.slug || '').trim();
+      const id = String(k?.id ?? '').trim();
+      const nama = String(k?.nama || '-').trim();
+      const kategori = String(k?.kategori || 'Kuliner').trim();
+      const kec = String(k?.kecamatan || 'Medan').trim();
+      const rating = Number(k?.rating || 0);
+      const foto = resolveKulinerPhotoUrl(k?.foto);
+      const halal = String(k?.info_halal || '').trim();
+      const hMin = Number(k?.harga?.min || 0);
+      const hMax = Number(k?.harga?.max || 0);
+      const hargaText = hMin > 0 ? `${formatIdr(hMin)}${hMax > hMin ? ` - ${formatIdr(hMax)}` : ''}` : '';
+
+      return `<div class="bg-lokalesoft/40 border border-lokaleborder rounded-2xl overflow-hidden text-xs flex flex-col justify-between">
+        <div>
+          ${foto ? `<div class="h-32 w-full bg-slate-200 overflow-hidden"><img src="${escapeHtml(foto)}" alt="${escapeHtml(nama)}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'" /></div>` : ''}
+          <div class="p-3.5">
+            <div class="flex justify-between items-center gap-2">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale truncate">${escapeHtml(kategori)}</span>
+              <span class="text-amber-600 font-bold text-[11px] shrink-0">${rating > 0 ? `★ ${rating.toFixed(1)}` : 'Kuliner'}</span>
+            </div>
+            <div class="font-bold text-ink mt-2 line-clamp-2">${escapeHtml(nama)}</div>
+            <div class="text-[11px] text-muted mt-0.5">${escapeHtml(kec)}${hargaText ? ` • ${escapeHtml(hargaText)}` : ''}</div>
+            ${halal ? `<div class="mt-1.5 text-[10px] font-medium ${halal.toLowerCase() === 'halal' ? 'text-emerald-700' : 'text-slate-500'}">${escapeHtml(halal)}</div>` : ''}
+          </div>
+        </div>
+        <div class="px-3.5 pb-3.5">
+          <button type="button" data-eco-kuliner-slug="${escapeHtml(slug)}" data-eco-kuliner-id="${escapeHtml(id)}" class="w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Detail &amp; Menu</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    if (pagEl) {
+      pagEl.classList.remove('hidden');
+      if (pageInfoEl) {
+        pageInfoEl.textContent = `Halaman ${state.kuliner.page} dari ${state.kuliner.totalPages} (${state.kuliner.totalData} restoran)`;
+      }
+      if (prevBtn) prevBtn.disabled = state.kuliner.page <= 1;
+      if (nextBtn) nextBtn.disabled = state.kuliner.page >= state.kuliner.totalPages;
+    }
+  }
+
+  async function openKulinerDetailModal(slug, id) {
+    const modal = document.getElementById('kulinerDetailModal');
+    const badgeEl = document.getElementById('kdModalBadge');
+    const titleEl = document.getElementById('kdModalTitle');
+    const subEl = document.getElementById('kdModalSubtitle');
+    const bodyEl = document.getElementById('kdModalBody');
+    const extLinkEl = document.getElementById('kdModalExternalLink');
+    if (!modal || !bodyEl) return;
+
+    const cached = (state.kuliner.items || []).find(
+      (k) => (slug && String(k?.slug || '') === String(slug)) || (id && String(k?.id ?? '') === String(id))
+    );
+
+    if (badgeEl) badgeEl.textContent = cached?.kategori || 'Kuliner Medan';
+    if (titleEl) titleEl.textContent = cached?.nama || 'Detail Restoran';
+    if (subEl) subEl.textContent = [cached?.jenis_masakan, cached?.kecamatan].filter(Boolean).join(' • ');
+    if (extLinkEl) {
+      extLinkEl.href = slug ? `${state.kuliner.baseUrl}/restoran/${encodeURIComponent(slug)}` : state.kuliner.baseUrl;
+    }
+
+    modal.classList.remove('hidden');
+    bodyEl.innerHTML = '<div class="py-8 text-center text-muted bg-lokalesoft/30 rounded-2xl border border-lokaleborder">Memuat detail restoran, daftar menu, ulasan &amp; pemandu terdekat...</div>';
+
+    let item = cached;
+    let reviewsList = [];
+    const promises = [];
+    if (slug) promises.push(global.SumutGoApi.kuliner.detail(slug));
+    else promises.push(Promise.resolve(null));
+    if (id) promises.push(global.SumutGoApi.kuliner.ulasan(id));
+    else promises.push(Promise.resolve(null));
+
+    const [detailRes, revRes] = await Promise.allSettled(promises);
+    if (detailRes.status === 'fulfilled' && detailRes.value?.data) {
+      item = detailRes.value.data;
+    }
+    if (revRes.status === 'fulfilled' && Array.isArray(revRes.value?.data)) {
+      reviewsList = revRes.value.data;
+    }
+
+    if (!item) {
+      bodyEl.innerHTML = '<div class="py-8 text-center text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl">Gagal memuat detail restoran kuliner.</div>';
+      return;
+    }
+
+    if (badgeEl) badgeEl.textContent = item.kategori || 'Kuliner Medan';
+    if (titleEl) titleEl.textContent = item.nama || 'Detail Restoran';
+    if (subEl) subEl.textContent = [item.jenis_masakan, item.kecamatan].filter(Boolean).join(' • ');
+    if (extLinkEl) {
+      extLinkEl.href = item.url || (item.slug ? `${state.kuliner.baseUrl}/restoran/${encodeURIComponent(item.slug)}` : state.kuliner.baseUrl);
+    }
+
+    const foto = resolveKulinerPhotoUrl(item.foto);
+    const menus = Array.isArray(item.menu) ? item.menu : (Array.isArray(item.daftar_menu) ? item.daftar_menu : []);
+    const matchedGuides = matchGuidesForKuliner(item, 4);
+
+    const menusHtml = menus.length
+      ? `<div class="space-y-2 pt-2 border-t border-slate-100">
+          <h4 class="font-display font-bold text-sm text-ink">Daftar Menu (${menus.length})</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${menus.slice(0, 12).map((m) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+              <span class="font-medium text-ink">${escapeHtml(m.nama || m.nama_menu || '-')}</span>
+              <span class="font-bold text-lokale shrink-0">${Number(m.harga || 0) > 0 ? formatIdr(m.harga) : '-'}</span>
+            </div>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const reviewsHtml = reviewsList.length
+      ? `<div class="space-y-2 pt-2 border-t border-slate-100">
+          <h4 class="font-display font-bold text-sm text-ink">Ulasan Pengunjung (${reviewsList.length})</h4>
+          <div class="space-y-2">
+            ${reviewsList.slice(0, 5).map((rv) => `<div class="p-3 rounded-2xl bg-white border border-slate-200 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-ink">${escapeHtml(rv.pengguna || 'Pengunjung')}</strong>
+                <span class="text-amber-600 font-bold">★ ${Number(rv.rating || 0).toFixed(1)}</span>
+              </div>
+              ${rv.komentar ? `<div class="text-muted">${escapeHtml(rv.komentar)}</div>` : ''}
+            </div>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const guidesHtml = matchedGuides.length
+      ? `<div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-display font-bold text-sm text-ink">Pemandu Kuliner Terdekat (${matchedGuides.length})</h4>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Database Lokal</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${matchedGuides.map(({ guide: g, reasons, distKm }) => `<div class="p-3 rounded-2xl bg-lokalesoft/40 border border-lokaleborder flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-[10px] font-semibold text-lokale">${escapeHtml(reasons[0] || formatDistrict(g.district))}</span>
+                  <span class="text-[11px] font-semibold text-ink">★ ${Number(g.rating || 0).toFixed(1)}</span>
+                </div>
+                <div class="font-bold text-ink mt-1">${escapeHtml(g.name)}</div>
+                <div class="text-[11px] text-muted">${Number.isFinite(distKm) ? `${distKm.toFixed(1)} km dari lokasi` : escapeHtml(g.specialization || '')}</div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-lokaleborder/60">
+                <span class="font-bold text-lokale text-xs">${formatIdr(g.price)}<span class="text-[10px] font-normal text-muted">/hari</span></span>
+                <button type="button" data-kd-open-guide="${escapeHtml(g.id)}" class="px-3 py-1 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-[11px] transition">Detail &amp; Pesan</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const hMin = Number(item?.harga?.min || 0);
+    const hMax = Number(item?.harga?.max || 0);
+    const hargaRange = hMin > 0 ? `${formatIdr(hMin)}${hMax > hMin ? ` - ${formatIdr(hMax)}` : ''}` : '-';
+    const lat = item?.lokasi?.lat ?? item?.latitude ?? '-';
+    const lng = item?.lokasi?.lng ?? item?.longitude ?? '-';
+
+    bodyEl.innerHTML = `
+      ${foto ? `<div class="rounded-2xl overflow-hidden max-h-52 bg-slate-100"><img src="${escapeHtml(foto)}" alt="${escapeHtml(item.nama || '')}" class="w-full h-52 object-cover" onerror="this.parentElement.style.display='none'" /></div>` : ''}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-lokalesoft/40 p-3.5 rounded-2xl border border-lokaleborder">
+        <div><span class="text-muted">Rating:</span> <strong class="text-ink">★ ${Number(item.rating || 0).toFixed(1)} (${Number(item.jumlah_ulasan || 0)} ulasan)</strong></div>
+        <div><span class="text-muted">Estimasi Harga:</span> <strong class="text-ink">${escapeHtml(hargaRange)}</strong></div>
+        <div><span class="text-muted">Info Halal:</span> <strong class="text-ink">${escapeHtml(item.info_halal || '-')}</strong></div>
+        <div><span class="text-muted">Telepon:</span> <strong class="text-ink">${escapeHtml(item.telepon || item.no_telepon || '-')}</strong></div>
+        <div class="sm:col-span-2"><span class="text-muted">Alamat:</span> <strong class="text-ink">${escapeHtml(item.alamat || '-')}</strong></div>
+        <div><span class="text-muted">Kecamatan:</span> <strong class="text-ink">${escapeHtml(item.kecamatan || '-')}</strong></div>
+        <div><span class="text-muted">Koordinat:</span> <strong class="text-ink">${lat}, ${lng}</strong></div>
+      </div>
+      ${item.deskripsi ? `<div class="p-3.5 rounded-2xl bg-white border border-slate-200 leading-relaxed text-ink">${escapeHtml(item.deskripsi)}</div>` : ''}
+      ${menusHtml}
+      ${reviewsHtml}
+      ${guidesHtml}
+    `;
+  }
+
+  async function ensureHotelKecamatanLoaded() {
+    if (state.hotel.kecamatanLoaded || !global.SumutGoApi?.hotel || !isLoggedIn()) return;
+    try {
+      const res = await global.SumutGoApi.hotel.kecamatan();
+      const list = Array.isArray(res?.data) ? res.data : [];
+      state.hotel.kecamatanList = list;
+      const sel = document.getElementById('ecoHotelKecamatan');
+      if (sel && list.length) {
+        sel.innerHTML = '<option value="">Semua Kecamatan</option>' +
+          list.map((k) => {
+            const name = String(k?.kecamatan || k?.nama || k || '').trim();
+            const count = Number(k?.jumlah_hotel ?? k?.total ?? 0);
+            return `<option value="${escapeHtml(name)}">${escapeHtml(name)}${count > 0 ? ` (${count})` : ''}</option>`;
+          }).join('');
+      }
+      state.hotel.kecamatanLoaded = true;
+    } catch (_) {}
+  }
+
+  async function fetchHotelList(page = 1) {
+    if (!global.SumutGoApi?.hotel) return;
+    if (!isLoggedIn()) {
+      state.hotel.error = 'Silakan login terlebih dahulu untuk mengakses daftar hotel.';
+      if (state.activeTab === 'ecosystem' && state.ecoTab === 'hotels') renderEco();
+      return;
+    }
+    state.hotel.loading = true;
+    state.hotel.error = null;
+    state.hotel.page = page;
+    updateEcoTabCounts();
+    if (state.activeTab === 'ecosystem' && state.ecoTab === 'hotels') {
+      renderEco();
+    }
+
+    try {
+      const params = {
+        page,
+        limit: state.hotel.limit,
+      };
+      if (state.hotel.search) params.q = state.hotel.search;
+      if (state.hotel.kecamatan) params.kecamatan = state.hotel.kecamatan;
+      if (state.hotel.sarapan) params.sarapan = state.hotel.sarapan;
+      if (state.hotel.ratingMin) params.rating_min = state.hotel.ratingMin;
+
+      const res = await global.SumutGoApi.hotel.hotels(params);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      const meta = res?.meta || {};
+
+      state.hotel.items = list;
+      state.hotel.totalData = Number(meta.total ?? list.length);
+      state.hotel.totalPages = Math.max(1, Number(meta.total_pages ?? 1));
+      state.hotel.loaded = true;
+    } catch (err) {
+      state.hotel.error = err?.message || 'Gagal memuat daftar hotel dari Singgah Medan API.';
+    } finally {
+      state.hotel.loading = false;
+      updateEcoTabCounts();
+      if (state.activeTab === 'ecosystem' && state.ecoTab === 'hotels') {
+        renderEco();
+      }
+    }
+  }
+
+  function matchGuidesForHotel(hotelItem, limit = 4) {
+    if (!Array.isArray(TOUR_GUIDES) || !TOUR_GUIDES.length) return [];
+    const hKec = String(hotelItem?.kecamatan || '').replace(/^Kec\.?\s+/i, '').trim().toLowerCase();
+    const hLat = Number(hotelItem?.latitude);
+    const hLng = Number(hotelItem?.longitude);
+
+    return TOUR_GUIDES
+      .map((g) => {
+        let score = 0;
+        const reasons = [];
+        const gDist = String(g?.district || '').replace(/^Kec\.?\s+/i, '').trim().toLowerCase();
+        const gAddr = String(g?.address || '').toLowerCase();
+        if (hKec && (gDist.includes(hKec) || hKec.includes(gDist) || gAddr.includes(hKec))) {
+          score += 60;
+          reasons.push(`Kec. ${hotelItem.kecamatan}`);
+        }
+        let distKm = null;
+        if (Number.isFinite(hLat) && Number.isFinite(hLng) && Number.isFinite(Number(g?.lat)) && Number.isFinite(Number(g?.lng))) {
+          distKm = haversineKm(hLat, hLng, Number(g.lat), Number(g.lng));
+          score += Math.max(0, 30 - distKm * 2);
+        }
+        if (g?.status === 'Tersedia') score += 10;
+        return { guide: g, score, reasons, distKm };
+      })
+      .sort((a, b) => b.score - a.score || Number(b.guide.rating || 0) - Number(a.guide.rating || 0))
+      .slice(0, limit);
+  }
+
+  function renderEcoHotelGrid(gridEl) {
+    if (!state.hotel.loaded && !state.hotel.loading && !state.hotel.error) {
+      ensureHotelKecamatanLoaded();
+      fetchHotelList(1);
+    }
+
+    const pagEl = document.getElementById('ecoHotelPagination');
+    const pageInfoEl = document.getElementById('ecoHotelPageInfo');
+    const prevBtn = document.getElementById('btnEcoHotelPrev');
+    const nextBtn = document.getElementById('btnEcoHotelNext');
+
+    if (state.hotel.loading) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = '<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-muted bg-lokalesoft/30 border border-lokaleborder rounded-2xl">Memuat daftar penginapan dari Singgah Medan API...</div>';
+      return;
+    }
+
+    if (state.hotel.error && !(state.hotel.items || []).length) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = `<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-amber-800 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2.5">
+        <div>${escapeHtml(state.hotel.error)}</div>
+        <button type="button" id="btnRetryEcoHotel" class="px-4 py-1.5 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-[11px] transition">Coba Lagi</button>
+      </div>`;
+      return;
+    }
+
+    const items = state.hotel.items || [];
+    if (!items.length) {
+      if (pagEl) pagEl.classList.add('hidden');
+      gridEl.innerHTML = '<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-muted bg-lokalesoft/30 border border-lokaleborder rounded-2xl">Tidak ada hotel yang cocok dengan filter pencarian.</div>';
+      return;
+    }
+
+    gridEl.innerHTML = items.map((h) => {
+      const id = String(h?.id ?? '').trim();
+      const nama = String(h?.nama || '-').trim();
+      const kec = String(h?.kecamatan || h?.kota || 'Medan').trim();
+      const rating = Number(h?.rating || 0);
+      const reviews = Number(h?.jumlah_ulasan || 0);
+      const sarapan = String(h?.sarapan || '').toLowerCase() === 'ya';
+
+      return `<div class="bg-lokalesoft/40 border border-lokaleborder rounded-2xl p-3.5 text-xs flex flex-col justify-between">
+        <div>
+          <div class="flex justify-between items-center gap-2">
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale">${escapeHtml(kec)}</span>
+            <span class="text-amber-600 font-bold text-[11px]">${rating > 0 ? `★ ${rating.toFixed(1)}` : 'Hotel'}</span>
+          </div>
+          <div class="font-bold text-ink mt-2 line-clamp-2">${escapeHtml(nama)}</div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px]">
+            ${sarapan ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">Termasuk Sarapan</span>' : ''}
+            ${reviews > 0 ? `<span class="text-muted">${reviews} ulasan</span>` : ''}
+          </div>
+        </div>
+        <button type="button" data-eco-hotel-id="${escapeHtml(id)}" class="mt-3 w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Detail &amp; Pemandu</button>
+      </div>`;
+    }).join('');
+
+    if (pagEl) {
+      pagEl.classList.remove('hidden');
+      if (pageInfoEl) {
+        pageInfoEl.textContent = `Halaman ${state.hotel.page} dari ${state.hotel.totalPages} (${state.hotel.totalData} hotel)`;
+      }
+      if (prevBtn) prevBtn.disabled = state.hotel.page <= 1;
+      if (nextBtn) nextBtn.disabled = state.hotel.page >= state.hotel.totalPages;
+    }
+  }
+
+  async function openHotelDetailModal(hotelId) {
+    const modal = document.getElementById('hotelDetailModal');
+    const badgeEl = document.getElementById('hdModalBadge');
+    const titleEl = document.getElementById('hdModalTitle');
+    const subEl = document.getElementById('hdModalSubtitle');
+    const bodyEl = document.getElementById('hdModalBody');
+    const extLinkEl = document.getElementById('hdModalExternalLink');
+    if (!modal || !bodyEl) return;
+
+    const cached = (state.hotel.items || []).find((h) => String(h?.id ?? '') === String(hotelId));
+    if (badgeEl) badgeEl.textContent = cached?.kecamatan || 'Hotel Medan';
+    if (titleEl) titleEl.textContent = cached?.nama || 'Detail Penginapan';
+    if (subEl) subEl.textContent = cached?.alamat || '';
+    if (extLinkEl) extLinkEl.href = cached?.url || 'https://snooze-study-gravy.ngrok-free.dev';
+
+    modal.classList.remove('hidden');
+    bodyEl.innerHTML = '<div class="py-8 text-center text-muted bg-lokalesoft/30 rounded-2xl border border-lokaleborder">Memuat detail hotel, ulasan &amp; pemandu terdekat...</div>';
+
+    let item = cached;
+    let reviewsList = [];
+    const [detailRes, revRes] = await Promise.allSettled([
+      global.SumutGoApi.hotel.detail(hotelId),
+      global.SumutGoApi.hotel.reviews(hotelId),
+    ]);
+    if (detailRes.status === 'fulfilled' && detailRes.value?.data) {
+      item = detailRes.value.data;
+    }
+    if (revRes.status === 'fulfilled' && Array.isArray(revRes.value?.data)) {
+      reviewsList = revRes.value.data;
+    }
+
+    if (!item) {
+      bodyEl.innerHTML = '<div class="py-8 text-center text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl">Gagal memuat detail hotel.</div>';
+      return;
+    }
+
+    if (badgeEl) badgeEl.textContent = item.kecamatan || 'Hotel Medan';
+    if (titleEl) titleEl.textContent = item.nama || 'Detail Penginapan';
+    if (subEl) subEl.textContent = [item.kecamatan, item.kota].filter(Boolean).join(', ');
+    if (extLinkEl) extLinkEl.href = item.url || 'https://snooze-study-gravy.ngrok-free.dev';
+
+    const matchedGuides = matchGuidesForHotel(item, 4);
+    const guidesHtml = matchedGuides.length
+      ? `<div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-display font-bold text-sm text-ink">Pemandu Wisata Terdekat (${matchedGuides.length})</h4>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">Database Lokal</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${matchedGuides.map(({ guide: g, reasons, distKm }) => `<div class="p-3 rounded-2xl bg-lokalesoft/40 border border-lokaleborder flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-center justify-between gap-1.5">
+                  <span class="text-[10px] font-semibold text-lokale">${escapeHtml(reasons[0] || formatDistrict(g.district))}</span>
+                  <span class="text-[11px] font-semibold text-ink">★ ${Number(g.rating || 0).toFixed(1)}</span>
+                </div>
+                <div class="font-bold text-ink mt-1">${escapeHtml(g.name)}</div>
+                <div class="text-[11px] text-muted">${Number.isFinite(distKm) ? `${distKm.toFixed(1)} km dari hotel` : escapeHtml(g.specialization || '')}</div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-lokaleborder/60">
+                <span class="font-bold text-lokale text-xs">${formatIdr(g.price)}<span class="text-[10px] font-normal text-muted">/hari</span></span>
+                <button type="button" data-hd-open-guide="${escapeHtml(g.id)}" class="px-3 py-1 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-[11px] transition">Detail &amp; Pesan</button>
+              </div>
+            </div>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const reviewsHtml = reviewsList.length
+      ? `<div class="space-y-2 pt-2 border-t border-slate-100">
+          <h4 class="font-display font-bold text-sm text-ink">Ulasan Pengunjung (${reviewsList.length})</h4>
+          <div class="space-y-2">
+            ${reviewsList.slice(0, 5).map((rv) => `<div class="p-3 rounded-2xl bg-white border border-slate-200 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="text-ink">${escapeHtml(rv.penulis || 'Pengunjung')}</strong>
+                <span class="text-amber-600 font-bold">★ ${Number(rv.rating || 0).toFixed(1)}</span>
+              </div>
+              ${rv.judul ? `<div class="font-semibold text-ink">${escapeHtml(rv.judul)}</div>` : ''}
+              ${rv.isi ? `<div class="text-muted">${escapeHtml(rv.isi)}</div>` : ''}
+            </div>`).join('')}
+          </div>
+        </div>`
+      : '';
+
+    bodyEl.innerHTML = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-lokalesoft/40 p-3.5 rounded-2xl border border-lokaleborder">
+        <div><span class="text-muted">Rating:</span> <strong class="text-ink">★ ${Number(item.rating || 0).toFixed(1)} (${Number(item.jumlah_ulasan || 0)} ulasan)</strong></div>
+        <div><span class="text-muted">Sarapan:</span> <strong class="text-ink">${String(item.sarapan || '').toLowerCase() === 'ya' ? 'Termasuk Sarapan' : 'Tidak Termasuk / Opsional'}</strong></div>
+        <div class="sm:col-span-2"><span class="text-muted">Alamat:</span> <strong class="text-ink">${escapeHtml(item.alamat || '-')}</strong></div>
+        <div><span class="text-muted">Kecamatan:</span> <strong class="text-ink">${escapeHtml(item.kecamatan || '-')}</strong></div>
+        <div><span class="text-muted">Koordinat:</span> <strong class="text-ink">${item.latitude ?? '-'}, ${item.longitude ?? '-'}</strong></div>
+      </div>
+      ${reviewsHtml}
+      ${guidesHtml}
+    `;
+  }
+
   function renderEco() {
     const activeTab = ECO_META[state.ecoTab] ? state.ecoTab : 'destinations';
     state.ecoTab = activeTab;
@@ -2004,15 +2904,41 @@
 
     const filterBarEl = document.getElementById('ecoWisataFilterBar');
     const pagEl = document.getElementById('ecoWisataPagination');
+    const kulinerFilterBarEl = document.getElementById('ecoKulinerFilterBar');
+    const kulinerPagEl = document.getElementById('ecoKulinerPagination');
+    const hotelFilterBarEl = document.getElementById('ecoHotelFilterBar');
+    const hotelPagEl = document.getElementById('ecoHotelPagination');
     if (filterBarEl) {
       filterBarEl.classList.toggle('hidden', activeTab !== 'destinations');
     }
     if (pagEl && activeTab !== 'destinations') {
       pagEl.classList.add('hidden');
     }
+    if (kulinerFilterBarEl) {
+      kulinerFilterBarEl.classList.toggle('hidden', activeTab !== 'culinaries');
+    }
+    if (kulinerPagEl && activeTab !== 'culinaries') {
+      kulinerPagEl.classList.add('hidden');
+    }
+    if (hotelFilterBarEl) {
+      hotelFilterBarEl.classList.toggle('hidden', activeTab !== 'hotels');
+    }
+    if (hotelPagEl && activeTab !== 'hotels') {
+      hotelPagEl.classList.add('hidden');
+    }
 
     if (activeTab === 'destinations') {
       renderEcoWisataGrid(gridEl);
+      return;
+    }
+
+    if (activeTab === 'culinaries') {
+      renderEcoKulinerGrid(gridEl);
+      return;
+    }
+
+    if (activeTab === 'hotels') {
+      renderEcoHotelGrid(gridEl);
       return;
     }
 
@@ -3198,6 +4124,21 @@
   // NAVIGASI TAB & MODALS
   // =========================================================================
   function switchTab(t) {
+    const pageUrls = cfg.pageUrls || {};
+    const targetSection = document.getElementById('view-' + t);
+    if (!targetSection && pageUrls[t]) {
+      let url = pageUrls[t];
+      if (t === 'directory') {
+        const params = new URLSearchParams();
+        if (state.search) params.set('q', state.search);
+        if (state.onlyFavorites) params.set('fav', '1');
+        const qs = params.toString();
+        if (qs) url += (url.includes('?') ? '&' : '?') + qs;
+      }
+      window.location.href = url;
+      return;
+    }
+
     state.activeTab = t;
     ['directory', 'map', 'planner', 'ecosystem'].forEach((k) => {
       document.getElementById('view-' + k)?.classList.toggle('hidden', k !== t);
@@ -3511,6 +4452,18 @@
     // 0. Sinkronkan daftar pembanding dengan akun yang sedang login/logout
     if (authed) {
       loadCompareList(); // Muat daftar pembanding milik akun yang baru login
+      if (state.activeTab === 'planner') {
+        ensureTransportCatalogLoaded(true);
+      } else if (state.activeTab === 'ecosystem') {
+        ensureTransportProvidersLoaded(true);
+        ensureHotelKecamatanLoaded();
+        fetchHotelList(state.hotel.page || 1);
+        ensureKulinerKategoriLoaded();
+        fetchKulinerList(state.kuliner.page || 1);
+        renderEco();
+      } else if (state.activeTab === 'map' && document.getElementById('chkShowTransportNodes')?.checked) {
+        ensureTransportCatalogLoaded(true).then(() => renderTransportNodesOnMap());
+      }
     } else {
       state.compareList = []; // Bersihkan saat logout (kunci di-generate dari user_id, tidak bocor ke akun lain)
     }
@@ -3664,6 +4617,77 @@
     }
   }
 
+  async function loadRandomFavoritWisata() {
+    const gridEl = document.getElementById('favoritDestinasiGrid');
+    if (!gridEl) return;
+
+    const btn = document.getElementById('btnShuffleFavoritWisata');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+    }
+
+    const fallbackImgs = [
+      'https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_toba.jpg',
+      'https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_tangkahan.jpg',
+      'https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_sipisopiso.jpg',
+      'https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_heritage.jpg',
+    ];
+
+    try {
+      const randPage = Math.floor(Math.random() * 14) + 1;
+      let resp = await fetch(`${state.wisata.baseUrl}/destinasi?batas=24&halaman=${randPage}`);
+      let json = resp.ok ? await resp.json() : null;
+      let pool = Array.isArray(json?.data) ? json.data : [];
+
+      if (pool.length < 4 && randPage !== 1) {
+        resp = await fetch(`${state.wisata.baseUrl}/destinasi?batas=24&halaman=1`);
+        json = resp.ok ? await resp.json() : null;
+        pool = Array.isArray(json?.data) ? json.data : [];
+      }
+
+      const withPhoto = pool.filter((w) => String(w?.foto_url || w?.foto_utama || '').trim() !== '');
+      const source = withPhoto.length >= 4 ? withPhoto : pool;
+      if (!source.length) return;
+
+      const shuffled = [...source];
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      const picked = shuffled.slice(0, 4);
+      state.wisata.favoritItems = picked;
+
+      gridEl.innerHTML = picked.map((w, idx) => {
+        const nama = String(w?.nama || 'Destinasi Sumut').trim();
+        const kategori = String(w?.kategori || 'Wisata Sumut').trim();
+        const kota = String(w?.nama_kabupaten_kota || w?.kota || 'Sumatera Utara').trim();
+        const foto = String(w?.foto_url || w?.foto_utama || fallbackImgs[idx % fallbackImgs.length]).trim();
+        const rawDesc = String(w?.deskripsi || w?.alamat || kota).trim();
+        const shortDesc = rawDesc.length > 78 ? rawDesc.slice(0, 75).trim() + '...' : rawDesc;
+
+        return `<button type="button" data-favorit-wisata-idx="${idx}" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
+          <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
+            <img src="${escapeHtml(foto)}" alt="${escapeHtml(nama)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" onerror="this.onerror=null;this.src='${fallbackImgs[idx % fallbackImgs.length]}'" />
+          </div>
+          <div class="pt-4 pb-2 px-2">
+            <span class="text-[11px] font-semibold text-lokale">${escapeHtml(kategori)} • ${escapeHtml(kota.replace(/^(Kabupaten|Kota)\s+/i, ''))}</span>
+            <h3 class="font-display font-bold text-base text-ink group-hover:text-lokale transition mt-0.5 line-clamp-1">${escapeHtml(nama)}</h3>
+            <p class="text-xs text-muted mt-1 line-clamp-2">${escapeHtml(shortDesc)}</p>
+          </div>
+        </button>`;
+      }).join('');
+    } catch (_) {
+      // Pertahankan kartu fallback statis jika API tidak terjangkau
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+  }
+
   function bindEvents() {
     document.getElementById('brandHomeLink')?.addEventListener('click', () => switchTab('directory'));
     document.querySelectorAll('[data-main-tab]').forEach((b) => {
@@ -3687,6 +4711,26 @@
       const wisataBtn = e.target && e.target.closest ? e.target.closest('[data-eco-wisata-slug]') : null;
       if (wisataBtn) {
         openWisataDetailModal(wisataBtn.dataset.ecoWisataSlug || '');
+        return;
+      }
+      const retryKulinerBtn = e.target && e.target.closest ? e.target.closest('#btnRetryEcoKuliner') : null;
+      if (retryKulinerBtn) {
+        fetchKulinerList(state.kuliner.page || 1);
+        return;
+      }
+      const kulinerBtn = e.target && e.target.closest ? e.target.closest('[data-eco-kuliner-slug], [data-eco-kuliner-id]') : null;
+      if (kulinerBtn) {
+        openKulinerDetailModal(kulinerBtn.dataset.ecoKulinerSlug || '', kulinerBtn.dataset.ecoKulinerId || '');
+        return;
+      }
+      const retryHotelBtn = e.target && e.target.closest ? e.target.closest('#btnRetryEcoHotel') : null;
+      if (retryHotelBtn) {
+        fetchHotelList(state.hotel.page || 1);
+        return;
+      }
+      const hotelBtn = e.target && e.target.closest ? e.target.closest('[data-eco-hotel-id]') : null;
+      if (hotelBtn) {
+        openHotelDetailModal(hotelBtn.dataset.ecoHotelId || '');
         return;
       }
       const retryBtn = e.target && e.target.closest ? e.target.closest('#btnRetryEcoProviders') : null;
@@ -3732,46 +4776,96 @@
     filterBindings.forEach(([elId, key, ev]) => {
       const el = document.getElementById(elId);
       if (!el) return;
-      el.addEventListener(ev, (e) => {
+      const onFilterUpdate = (e) => {
         state[key] = e.target.value;
+        state.directoryPage = 1;
+        if (key === 'search') {
+          state.matchedWisata = null;
+          document.getElementById('favoritMatchBanner')?.classList.add('hidden');
+        }
         renderDirectory();
-      });
+      };
+      el.addEventListener(ev, onFilterUpdate);
       if (ev === 'change') {
-        el.addEventListener('input', (e) => {
-          state[key] = e.target.value;
-          renderDirectory();
-        });
+        el.addEventListener('input', onFilterUpdate);
       }
     });
 
     document.getElementById('filterMaxPrice')?.addEventListener('input', (e) => {
       state.maxPrice = Number(e.target.value);
+      state.directoryPage = 1;
       const readout = document.getElementById('priceReadout');
       if (readout) readout.textContent = formatIdr(state.maxPrice);
       renderDirectory();
     });
 
-    document.querySelectorAll('.quick-dest-card').forEach((c) => {
-      c.addEventListener('click', () => {
+    document.getElementById('btnShuffleFavoritWisata')?.addEventListener('click', () => {
+      loadRandomFavoritWisata();
+    });
+    document.getElementById('btnClearFavoritMatch')?.addEventListener('click', () => {
+      resetAllFilters();
+    });
+    document.getElementById('favoritDestinasiGrid')?.addEventListener('click', (e) => {
+      const apiCard = e.target && e.target.closest ? e.target.closest('[data-favorit-wisata-idx]') : null;
+      if (apiCard) {
+        const idx = Number(apiCard.dataset.favoritWisataIdx);
+        const wItem = (state.wisata.favoritItems || [])[idx];
+        if (!wItem) return;
+        const matched = matchGuidesForWisata(wItem, 6);
         resetAllFilters();
-        state.search = c.dataset.quickDest;
+        const wisataName = String(wItem.nama || 'Destinasi Pilihan').trim();
+        state.search = wisataName;
+        const searchEl = document.getElementById('filterSearch');
+        if (searchEl) searchEl.value = wisataName;
+        state.matchedWisata = {
+          name: wisataName,
+          ids: new Set(matched.map((m) => m.guide.id)),
+        };
+        const banner = document.getElementById('favoritMatchBanner');
+        const bannerName = document.getElementById('favoritMatchWisataName');
+        if (bannerName) bannerName.textContent = state.matchedWisata.name;
+        if (banner) banner.classList.remove('hidden');
+        renderDirectory();
+        document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      const staticCard = e.target && e.target.closest ? e.target.closest('.quick-dest-card[data-quick-dest]') : null;
+      if (staticCard) {
+        resetAllFilters();
+        state.search = staticCard.dataset.quickDest || '';
         const searchEl = document.getElementById('filterSearch');
         if (searchEl) searchEl.value = state.search;
         renderDirectory();
         document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
-      });
+      }
     });
 
+    document.getElementById('btnDirectoryPrev')?.addEventListener('click', () => {
+      if (state.directoryPage > 1) {
+        state.directoryPage -= 1;
+        renderDirectory();
+        document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+    document.getElementById('btnDirectoryNext')?.addEventListener('click', () => {
+      state.directoryPage += 1;
+      renderDirectory();
+      document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
+    });
     document.getElementById('btnResetFilters')?.addEventListener('click', resetAllFilters);
     document.getElementById('btnEmptyReset')?.addEventListener('click', resetAllFilters);
     document.getElementById('btnFilterFavorites')?.addEventListener('click', () => {
       state.onlyFavorites = !state.onlyFavorites;
-      switchTab('directory');
+      if (state.activeTab !== 'directory') {
+        switchTab('directory');
+        return;
+      }
       renderDirectory();
     });
 
     document.getElementById('chkMapOnlyAvailable')?.addEventListener('change', () => renderMap());
     document.getElementById('chkShowTransportNodes')?.addEventListener('change', () => renderTransportNodesOnMap());
+    document.getElementById('chkShowWisataNodes')?.addEventListener('change', () => renderWisataNodesOnMap());
     document.getElementById('filterTransportNodeType')?.addEventListener('change', () => renderTransportNodesOnMap());
     document.getElementById('btnRetryTransportNodes')?.addEventListener('click', async () => {
       await ensureTransportCatalogLoaded(true);
@@ -4071,6 +5165,13 @@
     document.getElementById('btnCloseWisataDetailModal')?.addEventListener('click', () => {
       document.getElementById('wisataDetailModal')?.classList.add('hidden');
     });
+    document.getElementById('wdModalBody')?.addEventListener('click', (e) => {
+      const guideBtn = e.target && e.target.closest ? e.target.closest('[data-wd-open-guide]') : null;
+      if (!guideBtn) return;
+      const gId = guideBtn.dataset.wdOpenGuide || '';
+      document.getElementById('wisataDetailModal')?.classList.add('hidden');
+      if (gId) openGuideModal(gId, 'detail');
+    });
     document.querySelector('[data-modal-backdrop="wisataDetailModal"]')?.addEventListener('click', (e) => {
       if (e.target && e.target.getAttribute('data-modal-backdrop') === 'wisataDetailModal') {
         document.getElementById('wisataDetailModal')?.classList.add('hidden');
@@ -4108,6 +5209,98 @@
     });
     document.getElementById('btnEcoWisataNext')?.addEventListener('click', () => {
       if (state.wisata.page < state.wisata.totalPages) fetchWisataList(state.wisata.page + 1);
+    });
+    document.getElementById('btnCloseHotelDetailModal')?.addEventListener('click', () => {
+      document.getElementById('hotelDetailModal')?.classList.add('hidden');
+    });
+    document.querySelector('[data-modal-backdrop="hotelDetailModal"]')?.addEventListener('click', (e) => {
+      if (e.target && e.target.getAttribute('data-modal-backdrop') === 'hotelDetailModal') {
+        document.getElementById('hotelDetailModal')?.classList.add('hidden');
+      }
+    });
+    document.getElementById('hdModalBody')?.addEventListener('click', (e) => {
+      const guideBtn = e.target && e.target.closest ? e.target.closest('[data-hd-open-guide]') : null;
+      if (!guideBtn) return;
+      const gId = guideBtn.dataset.hdOpenGuide || '';
+      document.getElementById('hotelDetailModal')?.classList.add('hidden');
+      if (gId) openGuideModal(gId, 'detail');
+    });
+    const runHotelFilter = () => {
+      state.hotel.search = String(document.getElementById('ecoHotelSearch')?.value || '').trim();
+      state.hotel.kecamatan = String(document.getElementById('ecoHotelKecamatan')?.value || '').trim();
+      state.hotel.sarapan = String(document.getElementById('ecoHotelSarapan')?.value || '').trim();
+      state.hotel.ratingMin = String(document.getElementById('ecoHotelRatingMin')?.value || '').trim();
+      fetchHotelList(1);
+    };
+    document.getElementById('btnEcoHotelSearch')?.addEventListener('click', runHotelFilter);
+    document.getElementById('ecoHotelSearch')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runHotelFilter();
+      }
+    });
+    document.getElementById('ecoHotelKecamatan')?.addEventListener('change', runHotelFilter);
+    document.getElementById('ecoHotelSarapan')?.addEventListener('change', runHotelFilter);
+    document.getElementById('ecoHotelRatingMin')?.addEventListener('change', runHotelFilter);
+    document.getElementById('btnEcoHotelReset')?.addEventListener('click', () => {
+      ['ecoHotelSearch', 'ecoHotelKecamatan', 'ecoHotelSarapan', 'ecoHotelRatingMin'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      state.hotel.search = '';
+      state.hotel.kecamatan = '';
+      state.hotel.sarapan = '';
+      state.hotel.ratingMin = '';
+      fetchHotelList(1);
+    });
+    document.getElementById('btnEcoHotelPrev')?.addEventListener('click', () => {
+      if (state.hotel.page > 1) fetchHotelList(state.hotel.page - 1);
+    });
+    document.getElementById('btnEcoHotelNext')?.addEventListener('click', () => {
+      if (state.hotel.page < state.hotel.totalPages) fetchHotelList(state.hotel.page + 1);
+    });
+    document.getElementById('btnCloseKulinerDetailModal')?.addEventListener('click', () => {
+      document.getElementById('kulinerDetailModal')?.classList.add('hidden');
+    });
+    document.querySelector('[data-modal-backdrop="kulinerDetailModal"]')?.addEventListener('click', (e) => {
+      if (e.target && e.target.getAttribute('data-modal-backdrop') === 'kulinerDetailModal') {
+        document.getElementById('kulinerDetailModal')?.classList.add('hidden');
+      }
+    });
+    document.getElementById('kdModalBody')?.addEventListener('click', (e) => {
+      const guideBtn = e.target && e.target.closest ? e.target.closest('[data-kd-open-guide]') : null;
+      if (!guideBtn) return;
+      const gId = guideBtn.dataset.kdOpenGuide || '';
+      document.getElementById('kulinerDetailModal')?.classList.add('hidden');
+      if (gId) openGuideModal(gId, 'detail');
+    });
+    const runKulinerFilter = () => {
+      state.kuliner.search = String(document.getElementById('ecoKulinerSearch')?.value || '').trim();
+      state.kuliner.kategori = String(document.getElementById('ecoKulinerKategori')?.value || '').trim();
+      fetchKulinerList(1);
+    };
+    document.getElementById('btnEcoKulinerSearch')?.addEventListener('click', runKulinerFilter);
+    document.getElementById('ecoKulinerSearch')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runKulinerFilter();
+      }
+    });
+    document.getElementById('ecoKulinerKategori')?.addEventListener('change', runKulinerFilter);
+    document.getElementById('btnEcoKulinerReset')?.addEventListener('click', () => {
+      ['ecoKulinerSearch', 'ecoKulinerKategori'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      state.kuliner.search = '';
+      state.kuliner.kategori = '';
+      fetchKulinerList(1);
+    });
+    document.getElementById('btnEcoKulinerPrev')?.addEventListener('click', () => {
+      if (state.kuliner.page > 1) fetchKulinerList(state.kuliner.page - 1);
+    });
+    document.getElementById('btnEcoKulinerNext')?.addEventListener('click', () => {
+      if (state.kuliner.page < state.kuliner.totalPages) fetchKulinerList(state.kuliner.page + 1);
     });
     document.getElementById('tpFilterAsal')?.addEventListener('input', renderTransportProviderRoutes);
     document.getElementById('tpFilterTujuan')?.addEventListener('input', renderTransportProviderRoutes);
@@ -4202,11 +5395,41 @@
       }
     }
 
-    renderDirectory();
-    updateEcoTabCounts();
-    ensureTransportProvidersLoaded();
-    ensureWisataFiltersLoaded();
-    fetchWisataList(1);
+    const urlParams = new URLSearchParams(window.location.search || '');
+    const initialQ = urlParams.get('q');
+    if (initialQ) {
+      state.search = initialQ;
+      const searchEl = document.getElementById('filterSearch');
+      if (searchEl) searchEl.value = initialQ;
+    }
+    if (urlParams.get('fav') === '1') {
+      state.onlyFavorites = true;
+    }
+
+    if (state.activeTab === 'directory') {
+      renderDirectory();
+      loadRandomFavoritWisata();
+    } else if (state.activeTab === 'map') {
+      initOrUpdateMap();
+    } else if (state.activeTab === 'planner') {
+      updatePlanner();
+      ensureTransportCatalogLoaded();
+      if (!state.transport.routeSyncedOnce) {
+        state.transport.routeSyncedOnce = true;
+        syncRouteFormWithGuide();
+      }
+    } else if (state.activeTab === 'ecosystem') {
+      updateEcoTabCounts();
+      ensureTransportProvidersLoaded();
+      ensureWisataFiltersLoaded();
+      fetchWisataList(1);
+      ensureAllWisataLoaded();
+      ensureHotelKecamatanLoaded();
+      fetchHotelList(1);
+      ensureKulinerKategoriLoaded();
+      fetchKulinerList(1);
+      renderEco();
+    }
 
     if (!TOUR_GUIDES.length || !(MASTER_ECOSYSTEM.destinations && MASTER_ECOSYSTEM.destinations.length)) {
       syncCatalogFromApiV1();

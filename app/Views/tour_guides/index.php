@@ -15,6 +15,17 @@ $guides = $guides ?? [];
 $stats = $stats ?? [];
 $specializations = $specializations ?? [];
 $languages = $languages ?? [];
+$activePage = $activePage ?? 'directory';
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+if ($scriptDir === '/') {
+    $scriptDir = '';
+}
+$pageUrls = [
+    'directory' => $scriptDir === '' ? '/' : $scriptDir . '/',
+    'map'       => $scriptDir . '/index.php/peta',
+    'planner'   => $scriptDir . '/index.php/kalkulator',
+    'ecosystem' => $scriptDir . '/index.php/destinasi',
+];
 $destinations = $destinations ?? [];
 $culinaries = $culinaries ?? [];
 $hotels = $hotels ?? [];
@@ -134,8 +145,10 @@ $adminUrl = $scriptDir . '/index.php/admin';
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <?php if ($activePage === 'map'): ?>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <?php endif; ?>
   <script>
     tailwind.config = {
       theme: {
@@ -196,7 +209,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
   <!-- STICKY CLEAN NAVBAR (LOKALE.COFFEE STYLE) -->
   <header class="sticky top-0 z-40 nav-blur border-b border-slate-200/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
-      <a href="#beranda" id="brandHomeLink" class="flex items-center gap-2.5 group shrink-0">
+      <a href="<?= esc($pageUrls['directory']) ?>" id="brandHomeLink" class="flex items-center gap-2.5 group shrink-0">
         <div class="w-10 h-10 rounded-full bg-lokale text-white flex items-center justify-center shadow-md shadow-lokale/20 group-hover:bg-lokaledark transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.373-6-10a6 6 0 1112 0c0 4.627-6 10-6 10z"/>
@@ -210,10 +223,10 @@ $adminUrl = $scriptDir . '/index.php/admin';
       </a>
 
       <nav class="hidden lg:flex items-center gap-1.5 bg-lokalesoft/70 p-1 rounded-full border border-lokaleborder">
-        <button type="button" data-main-tab="directory" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-lokale text-white shadow-sm">Beranda &amp; Pemandu</button>
-        <button type="button" data-main-tab="map" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
-        <button type="button" data-main-tab="planner" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
-        <button type="button" data-main-tab="ecosystem" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
+        <a href="<?= esc($pageUrls['directory']) ?>" data-main-tab="directory" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition <?= $activePage === 'directory' ? 'bg-lokale text-white shadow-sm' : 'text-ink/80 hover:text-lokale' ?>">Beranda &amp; Pemandu</a>
+        <a href="<?= esc($pageUrls['map']) ?>" data-main-tab="map" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition <?= $activePage === 'map' ? 'bg-lokale text-white shadow-sm' : 'text-ink/80 hover:text-lokale' ?>">Peta Basecamp</a>
+        <a href="<?= esc($pageUrls['planner']) ?>" data-main-tab="planner" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition <?= $activePage === 'planner' ? 'bg-lokale text-white shadow-sm' : 'text-ink/80 hover:text-lokale' ?>">Kalkulator Trip</a>
+        <a href="<?= esc($pageUrls['ecosystem']) ?>" data-main-tab="ecosystem" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition <?= $activePage === 'ecosystem' ? 'bg-lokale text-white shadow-sm' : 'text-ink/80 hover:text-lokale' ?>">Destinasi &amp; Mitra</a>
       </nav>
 
       <div class="relative shrink-0" id="navActionMenuWrapper">
@@ -293,15 +306,16 @@ $adminUrl = $scriptDir . '/index.php/admin';
     </div>
 
     <div class="lg:hidden flex items-center gap-1.5 px-4 pb-3 overflow-x-auto">
-      <button type="button" data-main-tab="directory" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokale text-white">Beranda &amp; Pemandu</button>
-      <button type="button" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Peta Basecamp</button>
-      <button type="button" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Kalkulator Trip</button>
-      <button type="button" data-main-tab="ecosystem" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Destinasi &amp; Mitra</button>
+      <a href="<?= esc($pageUrls['directory']) ?>" data-main-tab="directory" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap <?= $activePage === 'directory' ? 'bg-lokale text-white' : 'bg-lokalesoft text-lokale' ?>">Beranda &amp; Pemandu</a>
+      <a href="<?= esc($pageUrls['map']) ?>" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap <?= $activePage === 'map' ? 'bg-lokale text-white' : 'bg-lokalesoft text-lokale' ?>">Peta Basecamp</a>
+      <a href="<?= esc($pageUrls['planner']) ?>" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap <?= $activePage === 'planner' ? 'bg-lokale text-white' : 'bg-lokalesoft text-lokale' ?>">Kalkulator Trip</a>
+      <a href="<?= esc($pageUrls['ecosystem']) ?>" data-main-tab="ecosystem" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap <?= $activePage === 'ecosystem' ? 'bg-lokale text-white' : 'bg-lokalesoft text-lokale' ?>">Destinasi &amp; Mitra</a>
     </div>
   </header>
 
   <main class="flex-1">
 
+    <?php if ($activePage === 'directory'): ?>
     <!-- TAB 1: BERANDA + DIREKTORI PEMANDU -->
     <section id="view-directory">
       <!-- HERO -->
@@ -376,12 +390,18 @@ $adminUrl = $scriptDir . '/index.php/admin';
               <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-ink mt-1">Favorit Teman Jalan</h2>
               <p class="text-xs sm:text-sm text-muted mt-1">Klik salah satu destinasi favorit untuk langsung melihat pemandu spesialisnya.</p>
             </div>
-            <button type="button" id="btnHeroSwitchPlanner" class="inline-flex items-center gap-2 text-xs font-bold text-lokale hover:text-lokaledark transition">
-              <span>Hitung Estimasi Biaya Trip &rarr;</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="btnShuffleFavoritWisata" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-lokalesoft border border-lokaleborder text-xs font-semibold text-lokale transition shadow-sm">
+                <span>Acak Destinasi</span>
+                <span aria-hidden="true">&#x21bb;</span>
+              </button>
+              <button type="button" id="btnHeroSwitchPlanner" class="inline-flex items-center gap-2 text-xs font-bold text-lokale hover:text-lokaledark transition">
+                <span>Hitung Estimasi Biaya Trip &rarr;</span>
+              </button>
+            </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div id="favoritDestinasiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <button type="button" data-quick-dest="Danau Toba" class="quick-dest-card lokale-card rounded-3xl overflow-hidden text-left group p-3">
               <div class="h-60 rounded-2xl overflow-hidden bg-lokalesoft">
                 <img src="https://xffqsryvsdmfxnxwspjx.supabase.co/storage/v1/object/public/img/card_toba.jpg" alt="Danau Toba" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
@@ -498,6 +518,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
               </div>
               <div class="flex flex-wrap items-center gap-3">
                 <select id="filterSort" class="bg-white border border-lokaleborder rounded-xl px-3 py-1.5 text-xs text-ink focus:outline-none">
+                  <option value="random" selected>Acak (Beranda)</option>
                   <option value="id_asc">ID Guide (TG-001 &rarr; <?= esc($lastGuideCode) ?>)</option>
                   <option value="rating_desc">Rating Tertinggi (5.0★)</option>
                   <option value="reviews_desc">Ulasan Terbanyak</option>
@@ -522,6 +543,11 @@ $adminUrl = $scriptDir . '/index.php/admin';
             </div>
           </div>
 
+          <div id="favoritMatchBanner" class="hidden flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+            <span>Menampilkan pemandu spesialis yang cocok untuk destinasi <strong id="favoritMatchWisataName"></strong></span>
+            <button type="button" id="btnClearFavoritMatch" class="px-3 py-1 rounded-full bg-white hover:bg-emerald-600 hover:text-white text-emerald-800 border border-emerald-200 font-semibold text-[11px] transition">Tampilkan Semua Pemandu</button>
+          </div>
+
           <div id="guidesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
 
           <div id="guidesTableWrapper" class="hidden bg-white border border-lokaleborder rounded-3xl overflow-hidden shadow-sm">
@@ -543,6 +569,14 @@ $adminUrl = $scriptDir . '/index.php/admin';
                 </thead>
                 <tbody id="guidesTableBody" class="divide-y divide-slate-100"></tbody>
               </table>
+            </div>
+          </div>
+
+          <div id="directoryPagination" class="hidden flex flex-wrap items-center justify-between gap-3 pt-4 text-xs text-muted">
+            <span id="directoryPageInfo">Halaman 1</span>
+            <div class="flex gap-2">
+              <button id="btnDirectoryPrev" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Sebelumnya</button>
+              <button id="btnDirectoryNext" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Berikutnya</button>
             </div>
           </div>
 
@@ -592,9 +626,11 @@ $adminUrl = $scriptDir . '/index.php/admin';
         </div>
       </div>
     </section>
+    <?php endif; ?>
 
+    <?php if ($activePage === 'map'): ?>
     <!-- TAB 2: PETA GIS BASECAMP -->
-    <section id="view-map" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
+    <section id="view-map" class="py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
@@ -645,9 +681,11 @@ $adminUrl = $scriptDir . '/index.php/admin';
         </div>
       </div>
     </section>
+    <?php endif; ?>
 
+    <?php if ($activePage === 'planner'): ?>
     <!-- TAB 3: KALKULATOR TRIP -->
-    <section id="view-planner" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
+    <section id="view-planner" class="py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-4 text-xs">
           <h2 class="font-display font-extrabold text-xl text-ink">Kalkulator Trip &amp; Itinerary</h2>
@@ -817,9 +855,11 @@ $adminUrl = $scriptDir . '/index.php/admin';
         </div>
       </div>
     </section>
+    <?php endif; ?>
 
+    <?php if ($activePage === 'ecosystem'): ?>
     <!-- TAB 4: DESTINASI & MITRA PERJALANAN -->
-    <section id="view-ecosystem" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
+    <section id="view-ecosystem" class="py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto">
         <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -829,8 +869,8 @@ $adminUrl = $scriptDir . '/index.php/admin';
             </div>
             <div class="flex flex-wrap gap-1.5 bg-lokalesoft p-1 rounded-full border border-lokaleborder">
               <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (0)</button>
-              <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Kuliner (<?= count($culinaries ?? []) ?>)</button>
-              <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Hotel (<?= count($hotels ?? []) ?>)</button>
+              <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Kuliner (0)</button>
+              <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Hotel (0)</button>
               <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Transportasi (0)</button>
             </div>
           </div>
@@ -853,7 +893,60 @@ $adminUrl = $scriptDir . '/index.php/admin';
               <button id="btnEcoWisataReset" type="button" class="py-2 px-2.5 rounded-xl border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold text-xs transition">Reset</button>
             </div>
           </div>
+          <div id="ecoKulinerFilterBar" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-lokalesoft/30 p-3 rounded-2xl border border-lokaleborder">
+            <div class="sm:col-span-5">
+              <input id="ecoKulinerSearch" type="text" placeholder="Cari kuliner/restoran (mis. Soto, Durian, Mie)..." class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none focus:ring-2 focus:ring-lokale/30" />
+            </div>
+            <div class="sm:col-span-5">
+              <select id="ecoKulinerKategori" class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Semua Kategori Kuliner</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex gap-1.5">
+              <button id="btnEcoKulinerSearch" type="button" class="flex-1 py-2 px-3 rounded-xl bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition">Cari</button>
+              <button id="btnEcoKulinerReset" type="button" class="py-2 px-2.5 rounded-xl border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold text-xs transition">Reset</button>
+            </div>
+          </div>
+          <div id="ecoHotelFilterBar" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-lokalesoft/30 p-3 rounded-2xl border border-lokaleborder">
+            <div class="sm:col-span-4">
+              <input id="ecoHotelSearch" type="text" placeholder="Cari nama hotel (mis. Reiz, Marriott)..." class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none focus:ring-2 focus:ring-lokale/30" />
+            </div>
+            <div class="sm:col-span-3">
+              <select id="ecoHotelKecamatan" class="w-full px-3 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Semua Kecamatan</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3 flex gap-2">
+              <select id="ecoHotelSarapan" class="w-1/2 px-2.5 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Sarapan: Semua</option>
+                <option value="ya">Termasuk Sarapan</option>
+              </select>
+              <select id="ecoHotelRatingMin" class="w-1/2 px-2.5 py-2 rounded-xl border border-lokaleborder bg-white text-xs text-ink focus:outline-none">
+                <option value="">Rating: Semua</option>
+                <option value="4">4.0★+</option>
+                <option value="4.5">4.5★+</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex gap-1.5">
+              <button id="btnEcoHotelSearch" type="button" class="flex-1 py-2 px-3 rounded-xl bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition">Cari</button>
+              <button id="btnEcoHotelReset" type="button" class="py-2 px-2.5 rounded-xl border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold text-xs transition">Reset</button>
+            </div>
+          </div>
           <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+          <div id="ecoKulinerPagination" class="hidden flex items-center justify-between pt-2 text-xs text-muted">
+            <span id="ecoKulinerPageInfo">Halaman 1</span>
+            <div class="flex gap-2">
+              <button id="btnEcoKulinerPrev" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Sebelumnya</button>
+              <button id="btnEcoKulinerNext" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Berikutnya</button>
+            </div>
+          </div>
+          <div id="ecoHotelPagination" class="hidden flex items-center justify-between pt-2 text-xs text-muted">
+            <span id="ecoHotelPageInfo">Halaman 1</span>
+            <div class="flex gap-2">
+              <button id="btnEcoHotelPrev" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Sebelumnya</button>
+              <button id="btnEcoHotelNext" type="button" class="px-3.5 py-1.5 rounded-full border border-lokaleborder bg-white hover:bg-lokalesoft text-lokale font-semibold disabled:opacity-40 transition">Berikutnya</button>
+            </div>
+          </div>
           <div id="ecoWisataPagination" class="hidden flex items-center justify-between pt-2 text-xs text-muted">
             <span id="ecoWisataPageInfo">Halaman 1</span>
             <div class="flex gap-2">
@@ -864,6 +957,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
         </div>
       </div>
     </section>
+    <?php endif; ?>
   </main>
 
   <!-- FOOTER -->
@@ -1374,6 +1468,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
     </div>
   </div>
 
+  <?php if (in_array($activePage, ['map', 'ecosystem'], true)): ?>
   <!-- MODAL DETAIL WISATA (JEJAKSUMUT API) -->
   <div id="wisataDetailModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
     <div data-modal-backdrop="wisataDetailModal" class="min-h-full flex items-center justify-center">
@@ -1391,6 +1486,56 @@ $adminUrl = $scriptDir . '/index.php/admin';
           <span class="text-[11px] text-muted">Sumber data: JejakSumut Tourism API</span>
           <a id="wdModalExternalLink" href="https://jejaksumut.vulnera.web.id/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition shadow-sm">
             <span>Lanjut ke Web JejakSumut</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($activePage === 'ecosystem'): ?>
+  <!-- MODAL DETAIL KULINER (KULINER KHAS MEDAN API) -->
+  <div id="kulinerDetailModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
+    <div data-modal-backdrop="kulinerDetailModal" class="min-h-full flex items-center justify-center">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col p-6 space-y-4">
+        <div class="flex justify-between items-start gap-3 border-b border-slate-100 pb-3 shrink-0">
+          <div>
+            <span id="kdModalBadge" class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-lokalesoft border border-lokaleborder text-lokale">Kuliner Medan</span>
+            <h3 id="kdModalTitle" class="font-display font-bold text-lg text-ink mt-1">Detail Restoran Kuliner</h3>
+            <p id="kdModalSubtitle" class="text-[11px] text-muted mt-0.5"></p>
+          </div>
+          <button id="btnCloseKulinerDetailModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale font-bold transition shrink-0">&times;</button>
+        </div>
+        <div id="kdModalBody" class="text-xs space-y-3 overflow-y-auto flex-1 pr-1"></div>
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] text-muted">Sumber data: Kuliner Khas Medan API</span>
+          <a id="kdModalExternalLink" href="https://irk-charting-shrank.ngrok-free.dev" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition shadow-sm">
+            <span>Lanjut ke Web Kuliner</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL HOTEL (SINGGAH MEDAN API) -->
+  <div id="hotelDetailModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
+    <div data-modal-backdrop="hotelDetailModal" class="min-h-full flex items-center justify-center">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col p-6 space-y-4">
+        <div class="flex justify-between items-start gap-3 border-b border-slate-100 pb-3 shrink-0">
+          <div>
+            <span id="hdModalBadge" class="inline-block text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-lokalesoft border border-lokaleborder text-lokale">Hotel Medan</span>
+            <h3 id="hdModalTitle" class="font-display font-bold text-lg text-ink mt-1">Detail Penginapan</h3>
+            <p id="hdModalSubtitle" class="text-[11px] text-muted mt-0.5"></p>
+          </div>
+          <button id="btnCloseHotelDetailModal" type="button" class="w-8 h-8 rounded-full bg-lokalesoft hover:bg-lokale hover:text-white text-lokale font-bold transition shrink-0">&times;</button>
+        </div>
+        <div id="hdModalBody" class="text-xs space-y-3 overflow-y-auto flex-1 pr-1"></div>
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-[11px] text-muted">Sumber data: Singgah Medan Hotel API</span>
+          <a id="hdModalExternalLink" href="https://snooze-study-gravy.ngrok-free.dev" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-lokale hover:bg-lokaledark text-white font-semibold text-xs transition shadow-sm">
+            <span>Lanjut ke Web Singgah Medan</span>
             <span aria-hidden="true">&rarr;</span>
           </a>
         </div>
@@ -1434,6 +1579,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
       </div>
     </div>
   </div>
+  <?php endif; ?>
 
   <!-- MODAL COMPARE -->
   <div id="compareModal" class="hidden fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm overflow-y-auto p-4">
@@ -1460,6 +1606,8 @@ $adminUrl = $scriptDir . '/index.php/admin';
   }
   $apiPathPrefix = $scriptDir . '/index.php/api/v1';
   $bootstrapPayload = [
+      'activePage'      => $activePage,
+      'pageUrls'        => $pageUrls,
       'apiV1BaseUrl'    => $apiPathPrefix,
       'siteUrl'         => $scriptDir !== '' ? $scriptDir : '/',
       'defaultMaxPrice' => (int) $maxGuidePrice,

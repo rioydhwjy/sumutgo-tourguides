@@ -320,6 +320,39 @@
         },
       },
     },
+
+    hotel: {
+      hotels(params = {}) {
+        return request(`/hotel/hotels${buildQueryString(params)}`, { method: 'GET', handleUnauthorized: false });
+      },
+      detail(id) {
+        return request(`/hotel/hotels/${encodeURIComponent(id)}`, { method: 'GET', handleUnauthorized: false });
+      },
+      kecamatan() {
+        return request('/hotel/kecamatan', { method: 'GET', handleUnauthorized: false });
+      },
+      reviews(hotelId) {
+        return request(`/hotel/reviews${buildQueryString({ hotel_id: hotelId })}`, { method: 'GET', handleUnauthorized: false });
+      },
+    },
+
+    kuliner: {
+      restoran(params = {}) {
+        return request(`/kuliner/restoran${buildQueryString(params)}`, { method: 'GET', handleUnauthorized: false });
+      },
+      detail(slug) {
+        return request(`/kuliner/restoran/${encodeURIComponent(slug)}`, { method: 'GET', handleUnauthorized: false });
+      },
+      terdekat(params = {}) {
+        return request(`/kuliner/terdekat${buildQueryString(params)}`, { method: 'GET', handleUnauthorized: false });
+      },
+      kategori() {
+        return request('/kuliner/kategori', { method: 'GET', handleUnauthorized: false });
+      },
+      ulasan(restoranId) {
+        return request(`/kuliner/ulasan${buildQueryString({ restoran_id: restoranId })}`, { method: 'GET', handleUnauthorized: false });
+      },
+    },
   };
 
   global.SumutGoApi = SumutGoApi;
