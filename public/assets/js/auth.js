@@ -180,6 +180,7 @@
     const roleEl = document.getElementById('navUserRoleBadge');
     const myBookingsBtn = document.getElementById('btnOpenMyBookings');
     const myBookingsText = document.getElementById('btnOpenMyBookingsText');
+    const adminSection = document.getElementById('navAdminSection');
     const adminConfirmBtn = document.getElementById('btnOpenAdminConfirm');
     const adminQuickLink = document.getElementById('navAdminQuickLink');
     const footerAdminLink = document.getElementById('footerAdminLink');
@@ -202,7 +203,7 @@
       if (avatarEl) avatarEl.textContent = initials;
       if (roleEl) {
         roleEl.textContent = roleMeta.label;
-        roleEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${roleMeta.cls}`;
+        roleEl.className = `inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${roleMeta.cls}`;
       }
       if (myBookingsBtn && myBookingsText) {
         myBookingsBtn.classList.remove('hidden');
@@ -212,18 +213,30 @@
             ? 'Semua Booking'
             : 'Booking Saya';
       }
+      if (adminSection) {
+        adminSection.classList.toggle('hidden', !isAdmin);
+      }
       if (adminConfirmBtn) {
         adminConfirmBtn.classList.toggle('hidden', !isAdmin);
+        adminConfirmBtn.classList.toggle('flex', isAdmin);
       }
       if (adminQuickLink) {
         adminQuickLink.classList.toggle('hidden', !isAdmin);
+        adminQuickLink.classList.toggle('flex', isAdmin);
       }
       if (footerAdminLink) {
         footerAdminLink.classList.toggle('hidden', !isAdmin);
       }
     } else {
-      if (adminConfirmBtn) adminConfirmBtn.classList.add('hidden');
-      if (adminQuickLink) adminQuickLink.classList.add('hidden');
+      if (adminSection) adminSection.classList.add('hidden');
+      if (adminConfirmBtn) {
+        adminConfirmBtn.classList.add('hidden');
+        adminConfirmBtn.classList.remove('flex');
+      }
+      if (adminQuickLink) {
+        adminQuickLink.classList.add('hidden');
+        adminQuickLink.classList.remove('flex');
+      }
       if (footerAdminLink) footerAdminLink.classList.add('hidden');
     }
   }

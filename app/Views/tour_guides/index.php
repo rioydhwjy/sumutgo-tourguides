@@ -267,14 +267,26 @@ $adminUrl = $scriptDir . '/index.php/admin';
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
               <span id="btnOpenMyBookingsText">Booking Saya</span>
             </button>
-            <button id="btnOpenAdminConfirm" type="button" class="hidden w-full px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition text-left">
-              <span class="inline-flex items-center gap-2">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                <span>Konfirmasi Admin</span>
-              </span>
-            </button>
-            <a id="navAdminQuickLink" href="<?= esc($adminUrl) ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition text-center">Portal Admin</a>
-            <button id="btnNavLogout" type="button" class="w-full px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-xs font-semibold transition text-center">Keluar</button>
+            <div id="navAdminSection" class="hidden pt-2 mt-1 border-t border-slate-100 space-y-1.5">
+              <div class="px-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">Menu Admin</div>
+              <button id="btnOpenAdminConfirm" type="button" class="hidden w-full px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 text-xs font-semibold transition items-center justify-between gap-2">
+                <span class="flex items-center gap-2 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                  <span class="truncate">Konfirmasi Admin</span>
+                </span>
+                <svg class="w-3.5 h-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+              <a id="navAdminQuickLink" href="<?= esc($adminUrl) ?>" class="hidden w-full px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 text-xs font-semibold transition items-center justify-between gap-2">
+                <span class="flex items-center gap-2 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                  <span class="truncate">Portal Admin</span>
+                </span>
+                <svg class="w-3.5 h-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8"/></svg>
+              </a>
+            </div>
+            <div class="pt-1.5 border-t border-slate-100">
+              <button id="btnNavLogout" type="button" class="w-full px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white text-xs font-semibold transition text-center">Keluar</button>
+            </div>
           </div>
         </div>
       </div>
