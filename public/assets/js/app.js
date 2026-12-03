@@ -120,6 +120,7 @@
     userLat: null,
     userLng: null,
     selectedMapGuideId: null,
+    ecoTab: 'destinations',
     booking: {
       step: 'form', // 'form' | 'confirm' | 'success'
       startDate: DEFAULT_BOOK_START,
@@ -1550,6 +1551,102 @@
     );
   }
 
+  const ECO_META = {
+    destinations: {
+      label: 'Wisata',
+      badge: 'Destinasi Wisata',
+      guideCodeKey: 'destId',
+      guideNameKey: 'destName',
+      codeField: 'destination_code',
+      nameField: 'destination_name',
+    },
+    culinaries: {
+      label: 'Kuliner',
+      badge: 'Kuliner Pilihan',
+      guideCodeKey: 'culinaryId',
+      guideNameKey: 'culinaryName',
+      codeField: 'culinary_code',
+      nameField: 'culinary_name',
+    },
+    hotels: {
+      label: 'Hotel',
+      badge: 'Hotel Mitra',
+      guideCodeKey: 'hotelId',
+      guideNameKey: 'hotelName',
+      codeField: 'hotel_code',
+      nameField: 'hotel_name',
+    },
+    transports: {
+      label: 'Transportasi',
+      badge: 'Armada Transportasi',
+      guideCodeKey: 'transportId',
+      guideNameKey: 'transportName',
+      codeField: 'transport_code',
+      nameField: 'transport_name',
+    },
+  };
+
+  function updateEcoTabCounts() {
+    document.querySelectorAll('.eco-tab-btn').forEach((btn) => {
+      const tab = btn.dataset.ecoTab;
+      const meta = ECO_META[tab];
+      if (!meta) return;
+      const count = getEcosystemMasterList(tab).length;
+      btn.textContent = `${meta.label} (${count})`;
+    });
+  }
+
+  function renderEco() {
+    const activeTab = ECO_META[state.ecoTab] ? state.ecoTab : 'destinations';
+    state.ecoTab = activeTab;
+    const meta = ECO_META[activeTab];
+
+    updateEcoTabCounts();
+    document.querySelectorAll('.eco-tab-btn').forEach((btn) => {
+      btn.className = btn.dataset.ecoTab === activeTab
+        ? 'eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition'
+        : 'eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition';
+    });
+
+    const gridEl = document.getElementById('ecosystemEntitiesGrid');
+    if (!gridEl) return;
+
+    const countsByCode = {};
+    const countsByName = {};
+    TOUR_GUIDES.forEach((g) => {
+      const code = String(g?.[meta.guideCodeKey] || '').trim();
+      const name = String(g?.[meta.guideNameKey] || '').trim();
+      if (code) countsByCode[code] = (countsByCode[code] || 0) + 1;
+      if (name) countsByName[name] = (countsByName[name] || 0) + 1;
+    });
+
+    const masterList = getEcosystemMasterList(activeTab);
+    if (!masterList.length) {
+      gridEl.innerHTML = '<div class="sm:col-span-2 lg:col-span-4 py-10 text-center text-xs text-muted bg-lokalesoft/30 border border-lokaleborder rounded-2xl">Data destinasi atau mitra belum tersedia.</div>';
+      return;
+    }
+
+    gridEl.innerHTML = masterList.map((row) => {
+      const code = String(row?.[meta.codeField] || '').trim();
+      const name = String(row?.[meta.nameField] || '').trim();
+      const count = code && countsByCode[code] !== undefined
+        ? countsByCode[code]
+        : (name ? (countsByName[name] || 0) : 0);
+      const queryVal = code || name;
+
+      return `<div class="bg-lokalesoft/40 border border-lokaleborder rounded-2xl p-3.5 text-xs flex flex-col justify-between">
+        <div>
+          <div class="flex justify-between items-center gap-2">
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-lokaleborder text-lokale">${meta.badge}</span>
+            <span class="text-muted text-[11px]">${count} Pemandu</span>
+          </div>
+          <div class="font-bold text-ink mt-2">${escapeHtml(name || code)}</div>
+        </div>
+        <button type="button" data-eco-q="${escapeHtml(queryVal)}" class="mt-2.5 w-full py-1.5 rounded-full bg-white hover:bg-lokale hover:text-white text-lokale border border-lokaleborder font-semibold text-[11px] transition">Lihat Pemandu Terkait</button>
+      </div>`;
+    }).join('');
+  }
+
   // =========================================================================
   // GUIDE DETAIL MODAL + BLUR GATE + MULTI-DAY BOOKING FLOW
   // =========================================================================
@@ -2691,13 +2788,13 @@
   // =========================================================================
   function switchTab(t) {
     state.activeTab = t;
-    ['directory', 'map', 'planner', 'analytics'].forEach((k) => {
+    ['directory', 'map', 'planner', 'ecosystem', 'analytics'].forEach((k) => {
       document.getElementById('view-' + k)?.classList.toggle('hidden', k !== t);
     });
     document.querySelectorAll('.main-tab-btn').forEach((b) => {
       b.className = b.dataset.mainTab === t
-        ? 'main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition bg-lokale text-white shadow-sm'
-        : 'main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale';
+        ? 'main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-lokale text-white shadow-sm'
+        : 'main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale';
     });
     document.querySelectorAll('.main-tab-mobile').forEach((b) => {
       b.className = b.dataset.mainTab === t
@@ -2713,6 +2810,7 @@
         syncRouteFormWithGuide();
       }
     }
+    if (t === 'ecosystem') renderEco();
     if (t === 'analytics') renderAnalytics();
   }
 
@@ -3056,9 +3154,11 @@
       if (Array.isArray(guidesResp?.data) && guidesResp.data.length) {
         TOUR_GUIDES = guidesResp.data;
         populateSelectOptionsFromGuides();
+        updateEcoTabCounts();
         renderDirectory();
         updatePlanner();
         if (state.activeTab === 'map') renderMap({ preserveListScroll: true });
+        if (state.activeTab === 'ecosystem') renderEco();
         if (state.activeTab === 'analytics' || chartInstances.statuses) updateAnalyticsCharts();
 
         const guideModalEl = document.getElementById('guideModal');
@@ -3163,6 +3263,23 @@
     document.getElementById('btnHeroSwitchMap')?.addEventListener('click', () => switchTab('map'));
     document.getElementById('btnHeroSwitchPlanner')?.addEventListener('click', () => switchTab('planner'));
     document.getElementById('btnPartnershipOpenEco')?.addEventListener('click', () => switchTab('analytics'));
+    document.querySelectorAll('.eco-tab-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.ecoTab = b.dataset.ecoTab || 'destinations';
+        renderEco();
+      });
+    });
+    document.getElementById('ecosystemEntitiesGrid')?.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-eco-q]') : null;
+      if (!btn) return;
+      resetAllFilters();
+      state.search = btn.dataset.ecoQ || '';
+      const searchEl = document.getElementById('filterSearch');
+      if (searchEl) searchEl.value = state.search;
+      switchTab('directory');
+      renderDirectory();
+      document.getElementById('direktori-pemandu')?.scrollIntoView({ behavior: 'smooth' });
+    });
     document.getElementById('btnViewCards')?.addEventListener('click', () => {
       state.viewMode = 'cards';
       renderDirectory();
@@ -3596,6 +3713,7 @@
     }
 
     renderDirectory();
+    updateEcoTabCounts();
 
     if (!TOUR_GUIDES.length || !(MASTER_ECOSYSTEM.destinations && MASTER_ECOSYSTEM.destinations.length)) {
       syncCatalogFromApiV1();

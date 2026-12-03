@@ -211,10 +211,11 @@ $adminUrl = $scriptDir . '/index.php/admin';
       </a>
 
       <nav class="hidden lg:flex items-center gap-1.5 bg-lokalesoft/70 p-1 rounded-full border border-lokaleborder">
-        <button type="button" data-main-tab="directory" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition bg-lokale text-white shadow-sm">Beranda &amp; Pemandu</button>
-        <button type="button" data-main-tab="map" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
-        <button type="button" data-main-tab="planner" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
-        <button type="button" data-main-tab="analytics" class="main-tab-btn px-4 py-2 rounded-full text-xs font-semibold transition text-ink/80 hover:text-lokale">Analitik Pemandu</button>
+        <button type="button" data-main-tab="directory" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition bg-lokale text-white shadow-sm">Beranda &amp; Pemandu</button>
+        <button type="button" data-main-tab="map" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
+        <button type="button" data-main-tab="planner" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
+        <button type="button" data-main-tab="ecosystem" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
+        <button type="button" data-main-tab="analytics" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Analitik Pemandu</button>
       </nav>
 
       <div class="relative shrink-0" id="navActionMenuWrapper">
@@ -285,6 +286,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
       <button type="button" data-main-tab="directory" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokale text-white">Beranda &amp; Pemandu</button>
       <button type="button" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Peta Basecamp</button>
       <button type="button" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Kalkulator Trip</button>
+      <button type="button" data-main-tab="ecosystem" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Destinasi &amp; Mitra</button>
       <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Analitik Pemandu</button>
     </div>
   </header>
@@ -803,7 +805,28 @@ $adminUrl = $scriptDir . '/index.php/admin';
       </div>
     </section>
 
-    <!-- TAB 4: ANALITIK PEMANDU -->
+    <!-- TAB 4: DESTINASI & MITRA PERJALANAN -->
+    <section id="view-ecosystem" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
+      <div class="max-w-7xl mx-auto">
+        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="font-display font-extrabold text-xl text-ink">Direktori Destinasi &amp; Mitra Perjalanan</h2>
+              <p class="text-xs text-muted mt-0.5">Pilih destinasi, kuliner, hotel, atau armada untuk melihat pemandu yang melayaninya.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 bg-lokalesoft p-1 rounded-full border border-lokaleborder">
+              <button type="button" data-eco-tab="destinations" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-lokale text-white transition">Wisata (<?= count($destinations ?? []) ?>)</button>
+              <button type="button" data-eco-tab="culinaries" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Kuliner (<?= count($culinaries ?? []) ?>)</button>
+              <button type="button" data-eco-tab="hotels" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Hotel (<?= count($hotels ?? []) ?>)</button>
+              <button type="button" data-eco-tab="transports" class="eco-tab-btn px-3.5 py-1.5 rounded-full text-xs font-semibold text-lokale hover:text-lokaledark transition">Transportasi (<?= count($transports ?? []) ?>)</button>
+            </div>
+          </div>
+          <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ANALITIK PEMANDU -->
     <section id="view-analytics" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
       <div class="max-w-7xl mx-auto space-y-6">
         <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm">
