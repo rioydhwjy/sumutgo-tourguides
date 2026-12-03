@@ -151,11 +151,6 @@
   let transportMarkersLayer = null;
   let guideMarkersById = {};
   let userLocationMarker = null;
-  const chartInstances = {
-    specs: null,
-    langs: null,
-    statuses: null,
-  };
 
   const formatIdr = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
   const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -1451,72 +1446,8 @@
   }
 
   // =========================================================================
-  // EKOSISTEM & GRAFIK
+  // EKOSISTEM DESTINASI & MITRA
   // =========================================================================
-  function updateAnalyticsCharts() {
-    if (!global.Chart) return;
-    const specsCanvas = document.getElementById('chartSpecializations');
-    const langsCanvas = document.getElementById('chartLanguages');
-    const statusesCanvas = document.getElementById('chartStatuses');
-    if (!specsCanvas || !langsCanvas || !statusesCanvas) return;
-
-    const sc = {};
-    const ss = {};
-    const lc = {};
-    const st = { Tersedia: 0, 'Sedang Bertugas': 0, Booked: 0 };
-    TOUR_GUIDES.forEach((g) => {
-      sc[g.specialization] = (sc[g.specialization] || 0) + 1;
-      ss[g.specialization] = (ss[g.specialization] || 0) + g.price;
-      st[g.status] = (st[g.status] || 0) + 1;
-      getLangNames(g).forEach((l) => {
-        lc[l] = (lc[l] || 0) + 1;
-      });
-    });
-    const sortedLangs = Object.entries(lc).sort((a, b) => b[1] - a[1]);
-
-    if (chartInstances.specs) chartInstances.specs.destroy();
-    if (chartInstances.langs) chartInstances.langs.destroy();
-    if (chartInstances.statuses) chartInstances.statuses.destroy();
-
-    chartInstances.specs = new Chart(specsCanvas, {
-      type: 'bar',
-      data: {
-        labels: Object.keys(sc).map((s) => s.split('&')[0].trim()),
-        datasets: [{
-          label: 'Rata-rata (Ribu Rp)',
-          data: Object.keys(sc).map((s) => Math.round(ss[s] / sc[s] / 1000)),
-          backgroundColor: '#07779d',
-          borderRadius: 8,
-        }],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-    });
-    chartInstances.langs = new Chart(langsCanvas, {
-      type: 'bar',
-      data: {
-        labels: sortedLangs.map(([l]) => l),
-        datasets: [{
-          label: 'Jumlah Pemandu',
-          data: sortedLangs.map(([, c]) => c),
-          backgroundColor: '#389ec0',
-          borderRadius: 8,
-        }],
-      },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-    });
-    chartInstances.statuses = new Chart(statusesCanvas, {
-      type: 'doughnut',
-      data: {
-        labels: Object.keys(st),
-        datasets: [{ data: Object.values(st), backgroundColor: ['#07779d', '#f59e0b', '#e11d48'] }],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
-    });
-  }
-
-  function renderAnalytics() {
-    updateAnalyticsCharts();
-  }
 
   function getEcosystemMasterList(tab) {
     const existing = MASTER_ECOSYSTEM && Array.isArray(MASTER_ECOSYSTEM[tab]) ? MASTER_ECOSYSTEM[tab] : [];
@@ -2197,7 +2128,6 @@
           updateModalGuideStatus(freshGuide.data);
           renderDirectory();
           if (state.activeTab === 'map') renderMap({ preserveListScroll: true });
-          if (state.activeTab === 'analytics') updateAnalyticsCharts();
           updatePlanner();
           const compModal = document.getElementById('compareModal');
           if (compModal && !compModal.classList.contains('hidden')) openCompareModal();
@@ -2788,7 +2718,7 @@
   // =========================================================================
   function switchTab(t) {
     state.activeTab = t;
-    ['directory', 'map', 'planner', 'ecosystem', 'analytics'].forEach((k) => {
+    ['directory', 'map', 'planner', 'ecosystem'].forEach((k) => {
       document.getElementById('view-' + k)?.classList.toggle('hidden', k !== t);
     });
     document.querySelectorAll('.main-tab-btn').forEach((b) => {
@@ -2811,7 +2741,6 @@
       }
     }
     if (t === 'ecosystem') renderEco();
-    if (t === 'analytics') renderAnalytics();
   }
 
   // =========================================================================
@@ -3159,7 +3088,6 @@
         updatePlanner();
         if (state.activeTab === 'map') renderMap({ preserveListScroll: true });
         if (state.activeTab === 'ecosystem') renderEco();
-        if (state.activeTab === 'analytics' || chartInstances.statuses) updateAnalyticsCharts();
 
         const guideModalEl = document.getElementById('guideModal');
         if (guideModalEl && !guideModalEl.classList.contains('hidden') && state.activeGuideId) {
@@ -3262,7 +3190,7 @@
     });
     document.getElementById('btnHeroSwitchMap')?.addEventListener('click', () => switchTab('map'));
     document.getElementById('btnHeroSwitchPlanner')?.addEventListener('click', () => switchTab('planner'));
-    document.getElementById('btnPartnershipOpenEco')?.addEventListener('click', () => switchTab('analytics'));
+    document.getElementById('btnPartnershipOpenEco')?.addEventListener('click', () => switchTab('ecosystem'));
     document.querySelectorAll('.eco-tab-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.ecoTab = b.dataset.ecoTab || 'destinations';

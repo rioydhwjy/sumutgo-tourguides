@@ -136,7 +136,6 @@ $adminUrl = $scriptDir . '/index.php/admin';
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -215,7 +214,6 @@ $adminUrl = $scriptDir . '/index.php/admin';
         <button type="button" data-main-tab="map" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Peta Basecamp</button>
         <button type="button" data-main-tab="planner" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Kalkulator Trip</button>
         <button type="button" data-main-tab="ecosystem" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Destinasi &amp; Mitra</button>
-        <button type="button" data-main-tab="analytics" class="main-tab-btn px-3.5 xl:px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition text-ink/80 hover:text-lokale">Analitik Pemandu</button>
       </nav>
 
       <div class="relative shrink-0" id="navActionMenuWrapper">
@@ -287,7 +285,6 @@ $adminUrl = $scriptDir . '/index.php/admin';
       <button type="button" data-main-tab="map" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Peta Basecamp</button>
       <button type="button" data-main-tab="planner" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Kalkulator Trip</button>
       <button type="button" data-main-tab="ecosystem" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Destinasi &amp; Mitra</button>
-      <button type="button" data-main-tab="analytics" class="main-tab-mobile px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-lokalesoft text-lokale">Analitik Pemandu</button>
     </div>
   </header>
 
@@ -576,7 +573,7 @@ $adminUrl = $scriptDir . '/index.php/admin';
             </div>
             <div class="lg:col-span-4 flex lg:justify-end">
               <button type="button" id="btnPartnershipOpenEco" class="px-8 py-3.5 rounded-full bg-white hover:bg-sand text-lokale font-bold text-sm shadow-lg transition">
-                Lihat Analitik Pemandu
+                Lihat Destinasi &amp; Mitra
               </button>
             </div>
           </div>
@@ -822,22 +819,6 @@ $adminUrl = $scriptDir . '/index.php/admin';
             </div>
           </div>
           <div id="ecosystemEntitiesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: ANALITIK PEMANDU -->
-    <section id="view-analytics" class="hidden py-10 px-4 sm:px-6 lg:px-8 bg-lokalesoft/30 min-h-[75vh]">
-      <div class="max-w-7xl mx-auto space-y-6">
-        <div class="bg-white rounded-3xl border border-lokaleborder p-6 shadow-sm">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-lokale">Statistik Layanan Pemandu</span>
-          <h2 class="font-display font-extrabold text-xl text-ink mt-0.5">Analitik &amp; Sebaran Pemandu Resmi</h2>
-          <p class="text-xs text-muted mt-0.5">Ringkasan rata-rata tarif per spesialisasi, penguasaan bahasa, dan ketersediaan <?= $totalGuides ?> pemandu wisata aktif.</p>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div class="bg-white rounded-3xl border border-lokaleborder p-5 shadow-sm"><h3 class="text-xs font-bold uppercase text-lokale mb-3">Rata-Rata Tarif Minat Wisata (Ribu Rp)</h3><div class="relative h-64"><canvas id="chartSpecializations"></canvas></div></div>
-          <div class="bg-white rounded-3xl border border-lokaleborder p-5 shadow-sm"><h3 class="text-xs font-bold uppercase text-lokale mb-3">Bahasa yang Dikuasai (<?= $totalLanguages ?> Bahasa)</h3><div class="relative h-64"><canvas id="chartLanguages"></canvas></div></div>
-          <div class="bg-white rounded-3xl border border-lokaleborder p-5 shadow-sm"><h3 class="text-xs font-bold uppercase text-lokale mb-3">Ketersediaan Pemandu Saat Ini</h3><div class="relative h-64"><canvas id="chartStatuses"></canvas></div></div>
         </div>
       </div>
     </section>
